@@ -217,5 +217,24 @@ public class OFSoundDefinitionsProvider extends SinewSoundDefinitionsProvider {
         this.registerSound(OFSoundEvents.BUZZSAW_END,
                 sound(OpposingForce.location("mob/terror/saw_end")).pitch(1.1F)
         );
+        this.registerSound(OFSoundEvents.VOLT_IDLE,
+                sound(OpposingForce.location("mob/volt/idle1"))
+        );
+        this.registerSound(OFSoundEvents.VOLT_HURT,
+                sound(OpposingForce.location("mob/volt/hurt1"))
+        );
+        this.registerSound(OFSoundEvents.VOLT_DEATH,
+                sound(OpposingForce.location("mob/volt/death1"))
+        );
+        this.registerSound(OFSoundEvents.VOLT_SHOOT,
+                sound(OpposingForce.location("mob/volt/shoot1"))
+        );
+        this.registerSound(OFSoundEvents.VOLT_SQUISH,
+                sound(ResourceLocation.withDefaultNamespace("mob/slime/small1")).pitch(0.8F),
+                sound(ResourceLocation.withDefaultNamespace("mob/slime/small2")).pitch(0.8F),
+                sound(ResourceLocation.withDefaultNamespace("mob/slime/small3")).pitch(0.8F),
+                sound(ResourceLocation.withDefaultNamespace("mob/slime/small4")).pitch(0.8F),
+                sound(ResourceLocation.withDefaultNamespace("mob/slime/small5")).pitch(0.8F)
+        );
     }
 }

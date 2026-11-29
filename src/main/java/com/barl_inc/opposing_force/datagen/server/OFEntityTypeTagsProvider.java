@@ -46,7 +46,8 @@ public class OFEntityTypeTagsProvider extends EntityTypeTagsProvider {
 				OFEntities.TERROR.get(),
                 OFEntities.GHOST.get(),
                 OFEntities.HAUNT.get(),
-                OFEntities.BRICK.get()
+                OFEntities.BRICK.get(),
+				OFEntities.VOLT.get()
 		);
 
         this.tag(EntityTypeTags.UNDEAD).add(

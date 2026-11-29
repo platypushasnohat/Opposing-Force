@@ -118,7 +118,6 @@ public class OFCurioDefinitions {
 
     public static final CurioDefinition COMBO_BOOTS = new CurioDefinition.Builder()
             .attribute(SinewAttributes.AIR_SPEED, 0.1F, AttributeModifier.Operation.ADD_VALUE)
-            .attribute(Attributes.MOVEMENT_SPEED, 0.1F, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
             .attribute(Attributes.JUMP_STRENGTH, 0.2F, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
             .attribute(Attributes.GRAVITY, -0.3F, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
             .description("item.opposing_force.water_walking.description")

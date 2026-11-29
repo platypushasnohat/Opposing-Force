@@ -39,6 +39,7 @@ public class OFCreativeTabs {
                         output.accept(OFItems.SCORCHER_SPAWN_EGG);
                         output.accept(OFItems.TARANTULA_SPAWN_EGG);
                         output.accept(OFItems.TERROR_SPAWN_EGG);
+                        output.accept(OFItems.VOLT_SPAWN_EGG);
 
                         // post end
                         output.accept(OFItems.GRELL_SPAWN_EGG);

@@ -79,6 +79,12 @@ public class OFSoundEvents {
     public static final DeferredHolder<SoundEvent, SoundEvent> BUZZSAW_LOOP = registerSoundEvent("buzzsaw_loop");
     public static final DeferredHolder<SoundEvent, SoundEvent> BUZZSAW_END = registerSoundEvent("buzzsaw_end");
 
+    public static final DeferredHolder<SoundEvent, SoundEvent> VOLT_IDLE = registerSoundEvent("volt_idle");
+    public static final DeferredHolder<SoundEvent, SoundEvent> VOLT_HURT = registerSoundEvent("volt_hurt");
+    public static final DeferredHolder<SoundEvent, SoundEvent> VOLT_DEATH = registerSoundEvent("volt_death");
+    public static final DeferredHolder<SoundEvent, SoundEvent> VOLT_SHOOT = registerSoundEvent("volt_shoot");
+    public static final DeferredHolder<SoundEvent, SoundEvent> VOLT_SQUISH = registerSoundEvent("volt_squish");
+
     private static DeferredHolder<SoundEvent, SoundEvent> registerSoundEvent(String soundName) {
         return SOUND_EVENT.register(soundName, () -> SoundEvent.createVariableRangeEvent(OpposingForce.location(soundName)));
     }

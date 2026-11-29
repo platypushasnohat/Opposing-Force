@@ -46,6 +46,7 @@ import com.platypushasnohat.sinew.events.custom.PoseHandEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.particle.FlameParticle;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LightTexture;
@@ -109,6 +110,7 @@ public class ClientEvents {
         event.registerEntityRenderer(OFEntities.BRICK.get(), BrickRenderer::new);
         event.registerEntityRenderer(OFEntities.KIRIN.get(), KirinRenderer::new);
         event.registerEntityRenderer(OFEntities.SHOCKER.get(), ShockerRenderer::new);
+        event.registerEntityRenderer(OFEntities.VOLT.get(), VoltRenderer::new);
 
         event.registerEntityRenderer(OFEntities.DICER_LASER.get(), DicerLaserRenderer::new);
         event.registerEntityRenderer(OFEntities.LASER_BOLT.get(), LaserBoltRenderer::new);
@@ -155,6 +157,8 @@ public class ClientEvents {
         event.registerLayerDefinition(OFModelLayers.BRICK, BrickModel::createBodyLayer);
         event.registerLayerDefinition(OFModelLayers.KIRIN, KirinModel::createBodyLayer);
         event.registerLayerDefinition(OFModelLayers.SHOCKER, ShockerModel::createBodyLayer);
+        event.registerLayerDefinition(OFModelLayers.VOLT, () -> VoltModel.createBodyLayer(CubeDeformation.NONE));
+        event.registerLayerDefinition(OFModelLayers.VOLT_CHARGED, () -> VoltModel.createBodyLayer(new CubeDeformation(1.0F)));
 
         event.registerLayerDefinition(OFModelLayers.LASER_BOLT, LaserBoltModel::createBodyLayer);
         event.registerLayerDefinition(OFModelLayers.ACID_CHARGE, AcidChargeModel::createBodyLayer);

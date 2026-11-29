@@ -90,6 +90,12 @@ public class OFLanguageProvider extends SinewLanguageProvider {
         this.addSound(OFSoundEvents.BUZZSAW_LOOP, "Buzzsaw saws");
         this.addSound(OFSoundEvents.BUZZSAW_END, "Buzzsaw stops sawing");
 
+        this.addSound(OFSoundEvents.VOLT_IDLE, "Volt hums");
+        this.addSound(OFSoundEvents.VOLT_HURT, "Volt hurts");
+        this.addSound(OFSoundEvents.VOLT_DEATH, "Volt dies");
+        this.addSound(OFSoundEvents.VOLT_SHOOT, "Volt shoots");
+        this.addSound(OFSoundEvents.VOLT_SQUISH, "Volt squishes");
+
         this.add(OFItems.TRI_BLASTER.get(), "Tri-Blaster");
 
         this.add(OFItems.DISABLED_LASER_BLADE.get(), "Laser Blade");

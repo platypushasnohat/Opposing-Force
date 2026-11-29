@@ -102,6 +102,7 @@
   "entity.opposing_force.tachi_slash": "Tachi Slash",
   "entity.opposing_force.tarantula": "Tarantula",
   "entity.opposing_force.terror": "Terror",
+  "entity.opposing_force.volt": "Volt",
   "item.opposing_force.acid_charge": "Acid Charge",
   "item.opposing_force.acid_charge.description": "Throwable",
   "item.opposing_force.bewilder_spawn_egg": "Bewilder Spawn Egg",
@@ -277,6 +278,7 @@
   "item.opposing_force.tuning_fork.description": "Melee hits produce sound waves",
   "item.opposing_force.tuning_fork.description.two": "Right click to charge a sound wave",
   "item.opposing_force.uranium_knuckles": "Uranium Knuckles",
+  "item.opposing_force.volt_spawn_egg": "Volt Spawn Egg",
   "item.opposing_force.voltaic_carapace": "Voltaic Carapace",
   "item.opposing_force.water_walkers": "Water Walkers",
   "item.opposing_force.water_walking.description": "+Water Walking",
@@ -333,5 +335,10 @@
   "subtitles.opposing_force.terror_saw_end": "Terror stops sawing",
   "subtitles.opposing_force.terror_saw_loop": "Terror saws",
   "subtitles.opposing_force.terror_saw_start": "Terror starts sawing",
+  "subtitles.opposing_force.volt_death": "Volt dies",
+  "subtitles.opposing_force.volt_hurt": "Volt hurts",
+  "subtitles.opposing_force.volt_idle": "Volt hums",
+  "subtitles.opposing_force.volt_shoot": "Volt shoots",
+  "subtitles.opposing_force.volt_squish": "Volt squishes",
   "subtitles.opposing_force.zombie_reinforcement": "Zombie summons reinforcement"
 }

@@ -1,6 +1,8 @@
 package com.barl_inc.opposing_force.entity.post_nether;
 
+import com.barl_inc.opposing_force.client.particle.VoltDischargeParticleOptions;
 import com.barl_inc.opposing_force.entity.projectile.ElectricCharge;
+import com.barl_inc.opposing_force.registry.OFMobEffects;
 import com.barl_inc.opposing_force.registry.OFDamageTypes;
 import com.barl_inc.opposing_force.registry.OFSoundEvents;
 import com.platypushasnohat.sinew.client.animation.SmoothAnimationState;
@@ -9,17 +11,21 @@ import com.platypushasnohat.sinew.entity.ai.goal.SwimWanderGoal;
 import com.platypushasnohat.sinew.entity.ai.navigation.SmoothAmphibiousNavigation;
 import com.platypushasnohat.sinew.entity.base.AnimatedMonster;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
@@ -29,6 +35,7 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.PowerableMob;
+import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
@@ -47,10 +54,16 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.fluids.FluidType;
 
+import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 public class Volt extends AnimatedMonster implements PowerableMob {
 
@@ -82,6 +95,10 @@ public class Volt extends AnimatedMonster implements PowerableMob {
     private boolean wasOnGround;
     private boolean wasInWater;
     private boolean isLandNavigator;
+    private List<List<Vec3>> discharge = List.of();
+    private Vec3 dischargeOrigin = Vec3.ZERO;
+    private int dischargeTicks;
+    private final Set<Integer> dischargeHits = new HashSet<>();
 
     public Volt(EntityType<? extends Volt> entityType, Level level) {
         super(entityType, level);
@@ -96,6 +113,7 @@ public class Volt extends AnimatedMonster implements PowerableMob {
         return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 30.0D)
                 .add(Attributes.ARMOR, 2.0D)
+                .add(Attributes.ATTACK_DAMAGE, 5.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.21F)
                 .add(Attributes.FOLLOW_RANGE, 32.0D);
     }
@@ -104,7 +122,7 @@ public class Volt extends AnimatedMonster implements PowerableMob {
     protected void registerGoals() {
         this.goalSelector.addGoal(1, new VoltLeapGoal(this));
         this.goalSelector.addGoal(2, new VoltShootGoal(this));
-        this.goalSelector.addGoal(2, new VoltCircleGoal(this));
+        this.goalSelector.addGoal(2, new VoltSwimAttackGoal(this));
         this.goalSelector.addGoal(3, new SwimWanderGoal(this, 1.0D, 10) {
             @Override
             public boolean canUse() {
@@ -268,6 +286,7 @@ public class Volt extends AnimatedMonster implements PowerableMob {
             this.leapTicks--;
         }
         this.tickLeapAnimation();
+        this.tickDischarge();
         if (this.isPowered() && this.tickCount % 100 == 0 && this.getHealth() < this.getMaxHealth()) {
             this.heal(2.0F);
         }
@@ -303,8 +322,88 @@ public class Volt extends AnimatedMonster implements PowerableMob {
         Vec3 direction = target.getBoundingBox().getCenter().subtract(mouth);
         ElectricCharge charge = new ElectricCharge(this.level(), this);
         charge.setPos(mouth.x, mouth.y, mouth.z);
-        charge.shoot(direction.x, direction.y, direction.z, this.isPowered() ? 0.5F : 0.25F, 2.0F);
+        charge.shoot(direction.x, direction.y, direction.z, this.isPowered() ? 0.8F : 0.5F, 2.0F);
         this.level().addFreshEntity(charge);
+    }
+
+    public void shootDischarge(Vec3 aimPos) {
+        Vec3 origin = this.position().add(Vec3.directionFromRotation(0.0F, this.yBodyRot).scale(0.6D)).add(0.0D, this.getBbHeight() * 0.7D, 0.0D);
+        Vec3 aim = aimPos.subtract(origin);
+        if (aim.lengthSqr() < 1.0E-4D) {
+            aim = Vec3.directionFromRotation(this.getXRot(), this.getYRot());
+        }
+        double length = Mth.clamp(aim.length() + 1.5D, 4.0D, 12.0D);
+        long seed = this.random.nextLong();
+        this.discharge = createDischarge(seed, aim, length);
+        this.dischargeOrigin = origin;
+        this.dischargeTicks = 30;
+        this.dischargeHits.clear();
+        ((ServerLevel) this.level()).sendParticles(new VoltDischargeParticleOptions(seed, (float) aim.x, (float) aim.y, (float) aim.z, (float) length), origin.x, origin.y, origin.z, 0, 0.0D, 0.0D, 0.0D, 0.0D);
+    }
+
+    private void tickDischarge() {
+        if (this.dischargeTicks > 0) {
+            this.dischargeTicks--;
+            AABB area = new AABB(this.dischargeOrigin, this.dischargeOrigin).inflate(13.0D);
+            for (LivingEntity living : this.level().getEntitiesOfClass(LivingEntity.class, area, this::canDischargeHit)) {
+                if (this.touchesDischarge(living.getBoundingBox(), (30 - this.dischargeTicks) * 3.0D)) {
+                    this.dischargeHits.add(living.getId());
+                    if (living.hurt(OFDamageTypes.causeElectricDamage(this.level().registryAccess(), this, this), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE))) {
+                        living.addEffect(new MobEffectInstance(OFMobEffects.ELECTRIFIED, 300, 0), this);
+                    }
+                }
+            }
+        }
+    }
+
+    private boolean canDischargeHit(LivingEntity living) {
+        return living != this && living.isAlive() && !living.isSpectator() && !(living instanceof Volt) && !this.isAlliedTo(living) && !(living instanceof Player player && player.isCreative()) && !this.dischargeHits.contains(living.getId());
+    }
+
+    private boolean touchesDischarge(AABB box, double reach) {
+        boolean touching = false;
+        for (int i = 0; i < this.discharge.size() && !touching; i++) {
+            List<Vec3> line = this.discharge.get(i);
+            for (int j = 0; j + 1 < line.size() && !touching && line.get(j + 1).length() <= reach; j++) {
+                Vec3 from = this.dischargeOrigin.add(line.get(j));
+                Vec3 to = this.dischargeOrigin.add(line.get(j + 1));
+                touching = box.contains(from) || box.clip(from, to).isPresent();
+            }
+        }
+        return touching;
+    }
+
+    public static List<List<Vec3>> createDischarge(long seed, Vec3 direction, double length) {
+        RandomSource random = RandomSource.create(seed);
+        List<List<Vec3>> lines = new ArrayList<>();
+        addDischargeLine(lines, random, Vec3.ZERO, direction.normalize(), length, 0);
+        return lines;
+    }
+
+    private static void addDischargeLine(List<List<Vec3>> lines, RandomSource random, Vec3 start, Vec3 direction, double length, int depth) {
+        Vec3 axisA = Math.abs(direction.y) > 0.99D ? new Vec3(1.0D, 0.0D, 0.0D) : direction.cross(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        Vec3 axisB = direction.cross(axisA).normalize();
+        int segments = Math.max(2, Mth.ceil(length / 0.5D));
+        double jitter = depth == 0 ? 0.3D : 0.22D;
+        List<Vec3> line = new ArrayList<>();
+        line.add(start);
+        lines.add(line);
+        for (int i = 1; i <= segments; i++) {
+            double along = length * i / segments;
+            Vec3 point = start.add(direction.scale(along));
+            if (i < segments) {
+                point = point.add(axisA.scale((random.nextDouble() - 0.5D) * jitter * 2.0D)).add(axisB.scale((random.nextDouble() - 0.5D) * jitter * 2.0D));
+            }
+            line.add(point);
+            if (depth < 1 && i > 2 && i < segments - 2 && random.nextFloat() < 0.15F) {
+                double angle = random.nextDouble() * Mth.TWO_PI;
+                Vec3 side = axisA.scale(Math.cos(angle)).add(axisB.scale(Math.sin(angle)));
+                double spread = 0.6D + random.nextDouble() * 0.5D;
+                Vec3 branchDirection = direction.scale(Math.cos(spread)).add(side.scale(Math.sin(spread))).normalize();
+                double branchLength = (length - along) * (0.45D + random.nextDouble() * 0.3D) + 1.0D;
+                addDischargeLine(lines, random, point, branchDirection, branchLength, depth + 1);
+            }
+        }
     }
 
     @Override
@@ -367,9 +466,21 @@ public class Volt extends AnimatedMonster implements PowerableMob {
     }
 
     public static boolean checkVoltSpawnRules(EntityType<Volt> entityType, ServerLevelAccessor level, MobSpawnType spawnType, BlockPos pos, RandomSource random) {
-        boolean storm = level.getLevel().isThundering() && level.canSeeSky(pos) && checkMonsterSpawnRules(entityType, level, spawnType, pos, random);
-        boolean underground = (pos.getY() < 0 || MobSpawnType.isSpawner(spawnType)) && checkUndergroundMonsterSpawnRules(entityType, level, spawnType, pos, random);
-        return storm || underground;
+        boolean dry = level.getFluidState(pos).isEmpty();
+        boolean storm = dry && level.getLevel().isThundering() && level.canSeeSky(pos) && checkMonsterSpawnRules(entityType, level, spawnType, pos, random);
+        boolean underground = dry && (pos.getY() < 0 || MobSpawnType.isSpawner(spawnType)) && checkUndergroundMonsterSpawnRules(entityType, level, spawnType, pos, random);
+        boolean ocean = !dry && level.getLevel().isThundering() && level.getBiome(pos).is(BiomeTags.IS_OCEAN) && level.getDifficulty() != Difficulty.PEACEFUL && random.nextInt(4) == 0;
+        return storm || underground || ocean;
+    }
+
+    public static boolean isValidSpawnPosition(LevelReader level, BlockPos pos, @Nullable EntityType<?> entityType) {
+        boolean oceanFloor = level.getFluidState(pos).is(FluidTags.WATER) && level.getFluidState(pos.above()).is(FluidTags.WATER) && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP);
+        return oceanFloor || SpawnPlacementTypes.ON_GROUND.isSpawnPositionOk(level, pos, entityType);
+    }
+
+    @Override
+    public boolean checkSpawnObstruction(LevelReader level) {
+        return level.isUnobstructed(this);
     }
 
     private static class VoltBodyRotationControl extends BodyRotationControl {
@@ -526,14 +637,17 @@ public class Volt extends AnimatedMonster implements PowerableMob {
         }
     }
 
-    private static class VoltCircleGoal extends Goal {
+    private static class VoltSwimAttackGoal extends Goal {
 
         private final Volt volt;
         private int direction;
         private int flipTicks;
         private int repathTicks;
+        private int cooldown;
+        private int timer;
+        private Vec3 aimPos = Vec3.ZERO;
 
-        public VoltCircleGoal(Volt volt) {
+        public VoltSwimAttackGoal(Volt volt) {
             this.volt = volt;
             this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
         }
@@ -554,11 +668,17 @@ public class Volt extends AnimatedMonster implements PowerableMob {
             this.direction = this.volt.getRandom().nextBoolean() ? 1 : -1;
             this.flipTicks = 60 + this.volt.getRandom().nextInt(80);
             this.repathTicks = 0;
+            this.cooldown = 30 + this.volt.getRandom().nextInt(30);
+            this.timer = 0;
         }
 
         @Override
         public void stop() {
             this.volt.getNavigation().stop();
+            if (this.volt.getAnimationState() == SHOOT_ANIMATION) {
+                this.volt.setAnimationState(0);
+            }
+            this.timer = 0;
         }
 
         @Override
@@ -570,20 +690,61 @@ public class Volt extends AnimatedMonster implements PowerableMob {
         public void tick() {
             LivingEntity target = this.volt.getTarget();
             if (target != null) {
-                this.volt.getLookControl().setLookAt(target, 30.0F, 30.0F);
-                this.flipTicks--;
-                if (this.flipTicks <= 0) {
-                    this.direction = -this.direction;
-                    this.flipTicks = 60 + this.volt.getRandom().nextInt(80);
+                if (this.timer <= 3) {
+                    this.volt.getLookControl().setLookAt(target, 30.0F, 30.0F);
                 }
-                this.repathTicks--;
-                if (this.repathTicks <= 0) {
-                    this.repathTicks = 5;
-                    double angle = Mth.atan2(this.volt.getZ() - target.getZ(), this.volt.getX() - target.getX()) + this.direction * 35.0F * Mth.DEG_TO_RAD;
-                    double x = target.getX() + Math.cos(angle) * 4.0D;
-                    double z = target.getZ() + Math.sin(angle) * 4.0D;
-                    this.volt.getNavigation().moveTo(x, target.getY(0.5D), z, 1.2D);
+                if (this.timer > 0) {
+                    this.tickShot(target);
+                } else {
+                    this.tickCircle(target);
                 }
+            }
+        }
+
+        private void tickCircle(LivingEntity target) {
+            this.flipTicks--;
+            if (this.flipTicks <= 0) {
+                this.direction = -this.direction;
+                this.flipTicks = 60 + this.volt.getRandom().nextInt(80);
+            }
+            this.repathTicks--;
+            if (this.repathTicks <= 0) {
+                this.repathTicks = 5;
+                double angle = Mth.atan2(this.volt.getZ() - target.getZ(), this.volt.getX() - target.getX()) + this.direction * 35.0F * Mth.DEG_TO_RAD;
+                double x = target.getX() + Math.cos(angle) * 4.0D;
+                double z = target.getZ() + Math.sin(angle) * 4.0D;
+                this.volt.getNavigation().moveTo(x, target.getY(0.5D), z, 1.2D);
+            }
+            if (this.cooldown > 0) {
+                this.cooldown--;
+            }
+            if (this.cooldown <= 0 && this.volt.distanceToSqr(target) < 100.0D && this.volt.getSensing().hasLineOfSight(target)) {
+                this.timer = 1;
+                this.volt.setAnimationState(SHOOT_ANIMATION);
+                this.volt.getNavigation().stop();
+            }
+        }
+
+        private void tickShot(LivingEntity target) {
+            this.timer++;
+            this.volt.getNavigation().stop();
+            this.volt.setDeltaMovement(this.volt.getDeltaMovement().scale(0.8D));
+            if (this.timer <= 3) {
+                this.volt.lookAt(target, 30.0F, 30.0F);
+                this.aimPos = target.getBoundingBox().getCenter();
+            } else {
+                this.volt.getLookControl().setLookAt(this.aimPos);
+            }
+            if (this.timer == 10) {
+                this.volt.playSound(OFSoundEvents.VOLT_SHOOT.get(), 3.0F, 1.0F / (this.volt.getRandom().nextFloat() * 0.4F + 0.8F));
+            }
+            if (this.timer == 12) {
+                this.volt.shootDischarge(this.aimPos);
+            }
+            if (this.timer > 20) {
+                this.timer = 0;
+                this.cooldown = 50 + this.volt.getRandom().nextInt(30);
+                this.volt.setAnimationState(0);
             }
         }
     }

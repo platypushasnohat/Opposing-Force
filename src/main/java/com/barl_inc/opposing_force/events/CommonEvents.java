@@ -151,7 +151,7 @@ public class CommonEvents {
         event.register(OFEntities.BRICK.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Brick::checkBrickSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
         event.register(OFEntities.KIRIN.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Kirin::checkKirinSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
         event.register(OFEntities.SHOCKER.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, AnimatedMonster::checkMonsterSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
-        event.register(OFEntities.VOLT.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Volt::checkVoltSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(OFEntities.VOLT.get(), Volt::isValidSpawnPosition, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Volt::checkVoltSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
     }
 
     @SubscribeEvent

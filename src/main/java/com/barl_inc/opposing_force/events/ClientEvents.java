@@ -214,6 +214,7 @@ public class ClientEvents {
         event.registerSpriteSet(OFParticleTypes.KIRIN_RING.get(), KirinRingParticle.Factory::new);
         event.registerSpecial(OFParticleTypes.LIGHTNING_CALL.get(), new LightningCallParticle.Factory());
         event.registerSpecial(OFParticleTypes.SHOCKER_BOLT.get(), new ShockerBoltParticle.Factory());
+        event.registerSpecial(OFParticleTypes.VOLT_DISCHARGE.get(), new VoltDischargeParticle.Factory());
     }
 
     @SubscribeEvent

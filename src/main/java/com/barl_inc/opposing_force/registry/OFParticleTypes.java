@@ -2,6 +2,7 @@ package com.barl_inc.opposing_force.registry;
 
 import com.barl_inc.opposing_force.OpposingForce;
 import com.barl_inc.opposing_force.client.particle.ShockerBoltParticleOptions;
+import com.barl_inc.opposing_force.client.particle.VoltDischargeParticleOptions;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
@@ -53,4 +54,15 @@ public class OFParticleTypes {
         }
     });
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> PINK_ELECTRIC_ARC = PARTICLE_TYPE.register("pink_electric_arc", () -> new SimpleParticleType(false));
+    public static final DeferredHolder<ParticleType<?>, ParticleType<VoltDischargeParticleOptions>> VOLT_DISCHARGE = PARTICLE_TYPE.register("volt_discharge", () -> new ParticleType<>(true) {
+        @Override
+        public MapCodec<VoltDischargeParticleOptions> codec() {
+            return VoltDischargeParticleOptions.CODEC;
+        }
+
+        @Override
+        public StreamCodec<? super RegistryFriendlyByteBuf, VoltDischargeParticleOptions> streamCodec() {
+            return VoltDischargeParticleOptions.STREAM_CODEC;
+        }
+    });
 }

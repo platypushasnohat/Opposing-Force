@@ -94,7 +94,11 @@ public class CommonEvents {
     @SubscribeEvent
     public static void modifyEntityAttributes(EntityAttributeModificationEvent event) {
         event.add(EntityType.PLAYER, OFAttributes.KIRIN_JUMPS);
-        event.getTypes().forEach(type -> event.add(type, OFAttributes.ELECTRIFIED_TIME));
+        event.getTypes().forEach(type -> {
+            if (!event.has(type, OFAttributes.ELECTRIFIED_TIME)) {
+                event.add(type, OFAttributes.ELECTRIFIED_TIME);
+            }
+        });
     }
 
     @SubscribeEvent

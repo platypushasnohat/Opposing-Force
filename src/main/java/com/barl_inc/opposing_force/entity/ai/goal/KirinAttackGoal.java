@@ -31,6 +31,9 @@ public class KirinAttackGoal extends AttackGoal {
     private boolean dashQueued;
     private boolean leapQueued;
     private boolean slamQueued;
+    private boolean lightningCallQueued;
+    private boolean retreatQueued;
+    private boolean walkQueued;
     private int slamCooldown;
     private int movesSinceSlam;
     private double slamStartY;
@@ -40,6 +43,11 @@ public class KirinAttackGoal extends AttackGoal {
     private Vec3 slamSecondStart = Vec3.ZERO;
     private int slamSecondSide;
     private int blinks;
+    private Vec3 dashGoal = Vec3.ZERO;
+    private Vec3 dashDirection = Vec3.ZERO;
+    private boolean dashStunned;
+    private boolean dashLanded;
+    private float punishHealth;
     private final Set<LivingEntity> dashHitPlayers = new HashSet<>();
     private final List<LivingEntity> trackedPlayers = new ArrayList<>();
     private final List<Vec3> strikes = new ArrayList<>();
@@ -68,12 +76,15 @@ public class KirinAttackGoal extends AttackGoal {
         super.start();
         this.teleportCooldown = this.cooldown(20);
         this.lightningCallCooldown = this.cooldown(40);
-        this.dashCooldown = this.cooldown(60);
+        this.dashCooldown = this.cooldown(30);
         this.leapCooldown = this.cooldown(120);
         this.dashQueued = false;
         this.leapQueued = false;
         this.slamQueued = false;
-        this.slamCooldown = this.kirin.isInTameTrial() ? 20 : 160;
+        this.lightningCallQueued = false;
+        this.retreatQueued = false;
+        this.walkQueued = false;
+        this.slamCooldown = this.cooldown(40);
         this.setState(0);
     }
 
@@ -85,6 +96,9 @@ public class KirinAttackGoal extends AttackGoal {
         this.dashQueued = false;
         this.leapQueued = false;
         this.slamQueued = false;
+        this.lightningCallQueued = false;
+        this.retreatQueued = false;
+        this.walkQueued = false;
         this.kirin.setNoGravity(false);
         if (this.kirin.getAnimationState() >= Kirin.TELEPORT_ANIMATION) {
             this.kirin.setAnimationState(0);
@@ -118,6 +132,8 @@ public class KirinAttackGoal extends AttackGoal {
                 case 5 -> this.tickAirWalk(target);
                 case 6 -> this.tickSlam(target);
                 case 7 -> this.tickSlamEnd();
+                case 8 -> this.tickStun();
+                case 9 -> this.tickWalk(target);
                 default -> this.tickChase(target);
             }
         }
@@ -130,16 +146,14 @@ public class KirinAttackGoal extends AttackGoal {
         if (grounded && this.kirin.isInTameTrial() && this.movesSinceSlam >= 5) {
             this.slamQueued = true;
             this.setState(1);
-        } else if (grounded && this.lightningCallCooldown <= 0 && !this.kirin.getLightningCallTargets().isEmpty()) {
-            this.setState(2);
-        } else if (grounded && this.dashCooldown <= 0) { //do note that a teleport is used to start all attacks
-            this.dashQueued = true;
-            this.setState(1);
-        } else if (grounded && this.leapCooldown <= 0) {
-            this.leapQueued = true;
-            this.setState(1);
-        } else if (grounded && this.slamCooldown <= 0) {
-            this.slamQueued = true;
+        } else if (grounded && !this.readyAttacks().isEmpty()) { //do note that a teleport is used to start all attacks
+            List<Integer> attacks = this.readyAttacks();
+            int attack = this.kirin.getRandom().nextInt(5) == 0 ? 9 : attacks.get(this.kirin.getRandom().nextInt(attacks.size()));
+            this.walkQueued = attack == 9;
+            this.lightningCallQueued = attack == 2;
+            this.dashQueued = attack == 3;
+            this.leapQueued = attack == 4;
+            this.slamQueued = attack == 6;
             this.setState(1);
         } else if (grounded && this.teleportCooldown <= 0 && distance < 1024.0D) {
             this.setState(1);
@@ -157,6 +171,33 @@ public class KirinAttackGoal extends AttackGoal {
         }
     }
 
+    private List<Integer> readyAttacks() {
+        List<Integer> attacks = new ArrayList<>();
+        if (this.lightningCallCooldown <= 0 && !this.kirin.getLightningCallTargets().isEmpty()) {
+            attacks.add(2);
+        }
+        if (this.dashCooldown <= 0) {
+            attacks.add(3);
+        }
+        if (this.kirin.isInTameTrial() && this.leapCooldown <= 0) {
+            attacks.add(4);
+        }
+        if (this.slamCooldown <= 0) {
+            attacks.add(6);
+        }
+        return attacks;
+    }
+
+    private boolean wasPunished() {
+        return this.kirin.getHealth() < this.punishHealth;
+    }
+
+    private void retreat() {
+        this.kirin.setAnimationState(0);
+        this.retreatQueued = true;
+        this.setState(1);
+    }
+
     private void tickTeleport(LivingEntity target) {
         this.timer++;
         this.kirin.getNavigation().stop();
@@ -168,7 +209,14 @@ public class KirinAttackGoal extends AttackGoal {
             this.kirin.teleportBurst();
         }
         if (this.timer == 4) { //now it checks which was queued before the teleport as these have different distances
-            if (this.dashQueued) {
+            Vec3 from = this.kirin.position();
+            if (this.retreatQueued) {
+                this.teleportFar(target, 14.0D, 10.0D);
+            } else if (this.walkQueued) {
+                this.teleportFar(target, 12.0D, 9.0D);
+            } else if (this.lightningCallQueued) {
+                this.teleportFar(target, 14.0D, 11.0D);
+            } else if (this.dashQueued) {
                 this.teleportFar(target, 20.0D, 16.0D);
             } else if (this.leapQueued) {
                 this.teleportFar(target, 16.0D, 11.0D);
@@ -177,14 +225,25 @@ public class KirinAttackGoal extends AttackGoal {
             } else {
                 this.teleportNear(target);
             }
+            this.kirin.teleportTrail(from);
         }
         if (this.timer == 7) {
             this.kirin.teleportBurst();
         }
         if (this.timer >= 10) {
             this.kirin.setAnimationState(0);
-            this.teleportCooldown = this.cooldown(60);
-            if (this.dashQueued) {
+            this.teleportCooldown = this.cooldown(30);
+            if (this.retreatQueued) {
+                this.retreatQueued = false;
+                this.teleportCooldown = 0;
+                this.setState(0);
+            } else if (this.walkQueued) {
+                this.walkQueued = false;
+                this.setState(9);
+            } else if (this.lightningCallQueued) {
+                this.lightningCallQueued = false;
+                this.setState(2);
+            } else if (this.dashQueued) {
                 this.dashQueued = false;
                 this.setState(3);
             } else if (this.leapQueued) {
@@ -204,14 +263,24 @@ public class KirinAttackGoal extends AttackGoal {
         this.kirin.getNavigation().stop();
         this.kirin.setDeltaMovement(0.0D, this.kirin.getDeltaMovement().y, 0.0D);
         if (this.timer == 1) {
-            this.kirin.setAnimationState(Kirin.DASH_ANIMATION);
             this.blinks = 0;
+            this.dashStunned = false;
+            this.dashLanded = false;
             this.dashHitPlayers.clear();
+            this.kirin.dashWarnSound();
+            this.kirin.setAnimationState(Kirin.DASH_ANIMATION);
         }
-        if (this.timer < 16) {
+        if (this.timer < 10) {
             this.lookAtTarget(target, 30.0F, 30.0F);
             this.faceTowards(target.position());
+        }
+        if (this.timer < 16) {
             this.kirin.dashChargeParticles();
+        }
+        if (this.timer == 10) {
+            this.dashGoal = target.position();
+            Vec3 toGoal = this.dashGoal.subtract(this.kirin.position()).multiply(1.0D, 0.0D, 1.0D);
+            this.dashDirection = toGoal.lengthSqr() > 1.0E-4D ? toGoal.normalize() : Vec3.directionFromRotation(0.0F, this.kirin.getYRot());
         }
         if (this.timer == 18 || this.timer == 21 || this.timer == 26 || this.timer == 31) {
             this.blink(target);
@@ -219,46 +288,90 @@ public class KirinAttackGoal extends AttackGoal {
         if (this.timer > 31 && this.timer <= 51) {
             this.kirin.dashSkidParticles(this.timer - 31);
         }
-        if (this.timer >= 51) { //timer is skipped to here in the case of early dash end
-            this.kirin.setAnimationState(0);
-            this.dashCooldown = this.cooldown(160);
-            this.teleportCooldown = Math.max(this.teleportCooldown, this.cooldown(30));
+        if (this.dashStunned && this.timer > 31 && this.wasPunished()) {
+            this.dashCooldown = this.cooldown(80);
             this.dashHitPlayers.clear();
-            this.setState(0);
+            this.retreat();
+        } else if (this.timer >= 51 || (this.timer >= 33 && !this.dashStunned)) { //timer is skipped to here in the case of early dash end
+            this.kirin.setAnimationState(0);
+            this.dashCooldown = this.cooldown(80);
+            this.dashHitPlayers.clear();
+            if (this.dashStunned) {
+                this.setState(8);
+            } else {
+                this.retreatQueued = true;
+                this.setState(1);
+            }
         }
     }
 
     private void blink(LivingEntity target) {
         Vec3 start = this.kirin.position();
-        Vec3 toTarget = target.position().subtract(start).multiply(1.0D, 0.0D, 1.0D);
-        double distance = toTarget.length();
-        Vec3 direction = Vec3.directionFromRotation(0.0F, this.kirin.getYRot());
-        if (distance > 1.0E-4D) { //prevent directional mistake if reached target
-            direction = toTarget.normalize();
+        this.dashGoal = this.dashGoal.lerp(target.position(), 0.35D);
+        Vec3 toGoal = this.dashGoal.subtract(start).multiply(1.0D, 0.0D, 1.0D);
+        if (toGoal.lengthSqr() > 1.0E-4D && toGoal.normalize().dot(this.dashDirection) > 0.0D) {
+            this.dashDirection = this.dashDirection.lerp(toGoal.normalize(), 0.35D).normalize();
         }
+        double remaining = this.dashGoal.subtract(start).multiply(1.0D, 0.0D, 1.0D).dot(this.dashDirection);
         double step = this.blinks == 0 ? 7.0D : 6.5D; //first dash longer, might remove this
-        boolean reaches = distance <= step + 2.0D || (this.blinks == 3 && distance <= 12.0D);
+        boolean reaches = remaining <= step + 2.0D || (this.blinks == 3 && remaining <= 12.0D);
         if (reaches) {
-            step = distance + 3.0D;
+            step = Math.max(remaining, 0.0D) + 3.0D;
         }
-        List<Vec3> path = this.sweep(start, direction, step);
+        List<Vec3> path = this.sweep(start, this.dashDirection, step);
         Vec3 end = path.get(path.size() - 1);
-        boolean blocked = end.subtract(start).horizontalDistance() < step - 0.3D;
-        for (Vec3 point : path) {
+        boolean walled = end.subtract(start).horizontalDistance() < step - 0.3D;
+        boolean shielded = false;
+        for (int i = 0; i < path.size() && !shielded; i++) {
+            Vec3 point = path.get(i);
             AABB box = this.kirin.getBoundingBox().move(point.subtract(start)).inflate(0.5D, 0.0D, 0.5D);
             for (LivingEntity player : this.kirin.level().getEntitiesOfClass(LivingEntity.class, box, this.kirin::isValidVictim)) {
                 if (this.dashHitPlayers.add(player)) {
-                    this.kirin.dashHit(player, direction);
+                    if (this.kirin.dashHit(player, this.dashDirection)) {
+                        shielded = true;
+                        end = point;
+                    } else {
+                        this.dashLanded = true;
+                    }
                 }
             }
         }
         this.kirin.teleportTo(end.x, end.y, end.z);
-        this.faceTowards(end.add(direction));
+        this.faceTowards(end.add(this.dashDirection));
         this.kirin.dashBlinkSound(start);
         this.blinks++;
-        if ((reaches || blocked) && this.timer < 31) {
+        if (shielded || (walled && !this.dashLanded)) {
+            this.dashStunned = true;
+            this.punishHealth = this.kirin.getHealth();
+        }
+        if ((reaches || walled || shielded) && this.timer < 31) {
             this.kirin.level().broadcastEntityEvent(this.kirin, Kirin.DASH_SKIP_EVENT);
             this.timer = 31;
+        }
+    }
+
+    private void tickWalk(LivingEntity target) {
+        this.timer++;
+        this.lookAtTarget(target, 30.0F, 30.0F);
+        if (this.timer == 1 || this.timer % 10 == 0) {
+            this.kirin.getNavigation().moveTo(target, 0.8D);
+        }
+        if (this.timer >= 20) {
+            this.kirin.getNavigation().stop();
+            this.teleportCooldown = 0;
+            this.setState(0);
+        }
+    }
+
+    private void tickStun() {
+        this.timer++;
+        this.kirin.getNavigation().stop();
+        this.kirin.setDeltaMovement(0.0D, this.kirin.getDeltaMovement().y, 0.0D);
+        if (this.wasPunished()) {
+            this.retreat();
+        } else if (this.timer >= (this.kirin.isInTameTrial() ? 1 : 10)) {
+            this.teleportCooldown = 0;
+            this.setState(0);
         }
     }
 
@@ -333,7 +446,8 @@ public class KirinAttackGoal extends AttackGoal {
         this.tickStrikes(this.timer);
         if (this.timer >= 30) {
             this.kirin.setAnimationState(0);
-            this.lightningCallCooldown = this.cooldown(240);
+            this.lightningCallCooldown = this.cooldown(120);
+            this.teleportCooldown = 0;
             this.setState(0);
         }
     }
@@ -427,29 +541,19 @@ public class KirinAttackGoal extends AttackGoal {
         if (this.timer == 10 && !this.airAttackUsed) {
             this.airAttackUsed = true;
             this.airAttackTimer = 0;
-            if (!this.kirin.getLightningCallTargets().isEmpty() && this.kirin.getRandom().nextBoolean()) {
-                this.airAttack = 1;
-                this.kirin.setAnimationState(Kirin.LIGHTNING_CALL_AIR_ANIMATION);
-            } else {
-                this.airAttack = 2;
-                this.kirin.setAnimationState(this.kirin.getRandom().nextBoolean() ? Kirin.LIGHTNING_BALL_ONE_ANIMATION : Kirin.LIGHTNING_BALL_TWO_ANIMATION);
-            }
+            this.airAttack = 1;
+            this.kirin.setAnimationState(this.kirin.getRandom().nextBoolean() ? Kirin.LIGHTNING_BALL_ONE_ANIMATION : Kirin.LIGHTNING_BALL_TWO_ANIMATION);
         }
         if (this.airAttack != 0) {
             this.airAttackTimer++;
-            if (this.airAttack == 1) {
-                this.tickStrikes(this.airAttackTimer);
-            } else {
-                int[] fireTimes = {11, 16, 21};
-                for (int i = 0; i < fireTimes.length; i++) {
-                    if (this.airAttackTimer == fireTimes[i]) {
-                        this.kirin.lightningBall(target, i);
-                    }
+            int[] fireTimes = {11, 16, 21};
+            for (int i = 0; i < fireTimes.length; i++) {
+                if (this.airAttackTimer == fireTimes[i]) {
+                    this.kirin.lightningBall(target, i);
                 }
             }
             if (this.airAttackTimer >= 30) {
                 this.airAttack = 0;
-                this.clearStrikes();
                 this.kirin.setAnimationState(Kirin.AIR_WALK_ANIMATION);
             }
         }
@@ -457,7 +561,6 @@ public class KirinAttackGoal extends AttackGoal {
             this.kirin.setNoGravity(false);
             this.kirin.setAnimationState(0);
             this.airAttack = 0;
-            this.clearStrikes();
             this.leapCooldown = this.cooldown(200);
             this.teleportCooldown = Math.max(this.teleportCooldown, this.cooldown(20)); //so it doesnt weirdly teleport while lerping onto the ground
             this.setState(0);
@@ -471,7 +574,7 @@ public class KirinAttackGoal extends AttackGoal {
         Vec3 forward = toTarget.lengthSqr() > 1.0E-4D ? toTarget.normalize() : Vec3.directionFromRotation(0.0F, this.kirin.getYRot());
         Vec3 left = new Vec3(forward.z, 0.0D, -forward.x);
         if (this.timer == 1) {
-            this.kirin.setAnimationState(Kirin.JUMP_START_ANIMATION);
+            this.kirin.setAnimationState(Kirin.FAST_JUMP_START_ANIMATION);
             this.kirin.setNoGravity(true);
             this.slamStartY = this.kirin.getY();
             this.slamFallSpeed = 0.0F;
@@ -479,56 +582,54 @@ public class KirinAttackGoal extends AttackGoal {
             this.slamSecondSide = this.kirin.getRandom().nextBoolean() ? 1 : -1;
             this.slamFirstGoal = this.slamOrigin.add(forward.scale(toTarget.length() * 0.5D)).add(left.scale(this.slamSecondSide * -6.0D));
         }
-        if (this.timer == 4) {
+        if (this.timer == 2) {
             this.kirin.level().broadcastEntityEvent(this.kirin, Kirin.SLAM_STEP_EVENT);
         }
-        if (this.timer == 11) {
+        if (this.timer == 5) {
             this.kirin.setAnimationState(Kirin.JUMP_FALL_ANIMATION);
         }
-        if (this.timer == 32) {
-            this.slamSecondStart = this.kirin.position();
-        }
-        if (this.timer == 30) {
+        if (this.timer == 12) {
             this.kirin.setAnimationState(this.slamSecondSide > 0 ? Kirin.JUMP_MIDAIR_LEFT_ANIMATION : Kirin.JUMP_MIDAIR_RIGHT_ANIMATION);
         }
-        if (this.timer == 33) {
+        if (this.timer == 13) {
+            this.slamSecondStart = this.kirin.position();
             this.kirin.level().broadcastEntityEvent(this.kirin, Kirin.SLAM_STEP_EVENT);
         }
-        if (this.timer == 44) {
-            this.kirin.setAnimationState(Kirin.SLAM_START_ANIMATION);
+        if (this.timer == 18) {
+            this.kirin.setAnimationState(Kirin.FAST_SLAM_START_ANIMATION);
         }
-        if (this.timer == 74) {
+        if (this.timer == 30) {
             this.kirin.setAnimationState(Kirin.SLAM_ANIMATION);
         }
-        boolean trial = this.kirin.isInTameTrial();
-        if (this.timer < 69) { //bullshit for tracking
+        if (this.timer < 28) { //bullshit for tracking
             this.lookAtTarget(target, 30.0F, 30.0F);
             this.faceTowards(target.position());
             Vec3 drift = Vec3.ZERO;
-            if (this.timer > 3 && this.timer <= 32) {
-                float progress = (this.timer - 3) / 29.0F;
+            if (this.timer > 1 && this.timer <= 13) {
+                float progress = (this.timer - 1) / 12.0F;
                 Vec3 desired = this.slamOrigin.lerp(this.slamFirstGoal, progress);
                 drift = desired.subtract(this.kirin.position());
-            } else if (this.timer > 32 && this.timer <= 44) {
-                float progress = (this.timer - 32) / 12.0F;
+            } else if (this.timer > 13 && this.timer <= 18) {
+                float progress = (this.timer - 13) / 5.0F;
                 Vec3 desired = this.slamSecondStart.lerp(target.position(), this.easeOut(progress)).add(left.scale(this.slamSecondSide * Mth.sin(progress * Mth.PI) * 3.0D));
                 drift = desired.subtract(this.kirin.position());
-            } else if (this.timer > 44 && this.timer <= (trial ? 69 : 64)) {
-                drift = toTarget.normalize().scale(Math.min(trial ? 1.0D : 0.3D, toTarget.length()));
+            } else if (this.timer > 18) {
+                drift = toTarget.normalize().scale(Math.min(0.45D, toTarget.length()));
             }
             drift = drift.multiply(1.0D, 0.0D, 1.0D);
-            if (drift.length() > 1.5D) {
-                drift = drift.normalize().scale(1.5D);
+            if (drift.length() > 2.5D) {
+                drift = drift.normalize().scale(2.5D);
             }
-            this.kirin.setDeltaMovement(drift.x, this.slamStartY + this.slamHeight(this.timer) - this.kirin.getY(), drift.z);
+            this.kirin.setDeltaMovement(drift.x, this.slamStartY + this.slamHeight(this.timer * 32.0D / 13.0D) - this.kirin.getY(), drift.z);
         } else {
-            this.slamFallSpeed = Math.min(this.slamFallSpeed + 0.15F, 2.5F);
-            Vec3 drift = toTarget.normalize().scale(Math.min(trial ? 0.4D : 0.03D, toTarget.length()));
+            this.slamFallSpeed = Math.min(this.slamFallSpeed + 0.25F, 2.5F);
+            Vec3 drift = toTarget.normalize().scale(Math.min(0.1D, toTarget.length()));
             this.kirin.setDeltaMovement(drift.x, -0.2D - this.slamFallSpeed, drift.z);
-            if (this.kirin.onGround() || this.timer >= 200) {
+            if (this.kirin.onGround() || this.timer >= 100) {
                 this.kirin.setNoGravity(false);
                 this.kirin.setAnimationState(Kirin.SLAM_END_ANIMATION);
                 this.kirin.slamImpact();
+                this.punishHealth = this.kirin.getHealth();
                 this.setState(7);
             }
         }
@@ -539,7 +640,7 @@ public class KirinAttackGoal extends AttackGoal {
         return 1.0F - inverse * inverse * inverse;
     }
 
-    private double slamHeight(int time) {
+    private double slamHeight(double time) {
         double height = 0.0D;
         if (time > 3 && time <= 15) {
             double air = time - 3;
@@ -561,10 +662,13 @@ public class KirinAttackGoal extends AttackGoal {
         this.timer++;
         this.kirin.getNavigation().stop();
         this.kirin.setDeltaMovement(0.0D, this.kirin.getDeltaMovement().y, 0.0D);
-        if (this.timer >= 20) {
+        if (this.wasPunished()) {
+            this.slamCooldown = this.cooldown(80);
+            this.retreat();
+        } else if (this.timer >= (this.kirin.isInTameTrial() ? 10 : 20)) {
             this.kirin.setAnimationState(0);
-            this.slamCooldown = this.kirin.isInTameTrial() ? 60 : 400;
-            this.teleportCooldown = Math.max(this.teleportCooldown, this.cooldown(20));
+            this.slamCooldown = this.cooldown(80);
+            this.teleportCooldown = 0;
             this.setState(0);
         }
     }

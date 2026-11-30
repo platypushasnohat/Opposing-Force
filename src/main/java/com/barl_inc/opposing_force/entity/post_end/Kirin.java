@@ -99,6 +99,8 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
     public static final int SIT_START_ANIMATION = 25;
     public static final int SIT_ANIMATION = 26;
     public static final int SIT_END_ANIMATION = 27;
+    public static final int FAST_JUMP_START_ANIMATION = 28;
+    public static final int FAST_SLAM_START_ANIMATION = 29;
     public static final byte DASH_SKIP_EVENT = 80;
     public static final byte SLAM_STEP_EVENT = 81;
 
@@ -174,7 +176,7 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
 
     public static AttributeSupplier.Builder registerAttributes() {
         return Mob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH, 275.0D)
+                .add(Attributes.MAX_HEALTH, 200.0D)
                 .add(Attributes.ATTACK_DAMAGE, 16.0D)
                 .add(Attributes.ARMOR, 8.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.25D)
@@ -182,7 +184,7 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
                 .add(Attributes.STEP_HEIGHT, 1.2D)
                 .add(SinewAttributes.PROJECTILE_RESISTANCE, 0.2D)
                 .add(SinewAttributes.MAGIC_RESISTANCE, 0.2D)
-                .add(SinewAttributes.ARMOR_PIERCING, 0.3D);
+                .add(SinewAttributes.DAMAGE_RESISTANCE, 0.25D);
     }
 
     public static boolean checkKirinSpawnRules(EntityType<Kirin> entityType, ServerLevelAccessor level, MobSpawnType spawnType, BlockPos pos, RandomSource random) {
@@ -357,7 +359,7 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
         }
     }
 
-    private void startTameTrial() { //fyi it gets 45% armor pierce, strength 2, better attack tracking and super reduced cooldowns during this
+    private void startTameTrial() { //fyi it gets strength 2, armor piercing, extra resistances and super reduced cooldowns during this
         Player player = this.offeringPlayer;
         this.tameStep = 0;
         this.offeringStage = 0;
@@ -366,7 +368,7 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
         this.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 12000, 1), this); //good luck dude
         AttributeInstance piercing = this.getAttribute(SinewAttributes.ARMOR_PIERCING);
         if (piercing != null && !piercing.hasModifier(OpposingForce.location("tame_trial_armor_piercing"))) {
-            piercing.addPermanentModifier(new AttributeModifier(OpposingForce.location("tame_trial_armor_piercing"), 0.45D, AttributeModifier.Operation.ADD_VALUE)); //GOOD LUCK DUDE
+            piercing.addPermanentModifier(new AttributeModifier(OpposingForce.location("tame_trial_armor_piercing"), 0.3D, AttributeModifier.Operation.ADD_VALUE));
         }
         AttributeInstance projectileRes = this.getAttribute(SinewAttributes.PROJECTILE_RESISTANCE);
         if (projectileRes != null && !projectileRes.hasModifier(OpposingForce.location("tame_trial_projectile_resistance"))) {
@@ -375,6 +377,10 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
         AttributeInstance magicRes = this.getAttribute(SinewAttributes.MAGIC_RESISTANCE);
         if (magicRes != null && !magicRes.hasModifier(OpposingForce.location("tame_trial_magic_resistance"))) {
             magicRes.addPermanentModifier(new AttributeModifier(OpposingForce.location("tame_trial_magic_resistance"), 0.45D, AttributeModifier.Operation.ADD_VALUE)); //GOOD LUCK DUDE
+        }
+        AttributeInstance damageRes = this.getAttribute(SinewAttributes.DAMAGE_RESISTANCE);
+        if (damageRes != null && !damageRes.hasModifier(OpposingForce.location("tame_trial_damage_resistance"))) {
+            damageRes.addPermanentModifier(new AttributeModifier(OpposingForce.location("tame_trial_damage_resistance"), 0.15D, AttributeModifier.Operation.ADD_VALUE));
         }
         if (player != null) {
             this.tameTrialPlayer = player.getUUID();
@@ -400,11 +406,15 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
         }
         AttributeInstance projectileRes = this.getAttribute(SinewAttributes.PROJECTILE_RESISTANCE);
         if (projectileRes != null) {
-            projectileRes.removeModifier(OpposingForce.location("tame_trial_armor_piercing"));
+            projectileRes.removeModifier(OpposingForce.location("tame_trial_projectile_resistance"));
         }
         AttributeInstance magicRes = this.getAttribute(SinewAttributes.MAGIC_RESISTANCE);
         if (magicRes != null) {
             magicRes.removeModifier(OpposingForce.location("tame_trial_magic_resistance"));
+        }
+        AttributeInstance damageRes = this.getAttribute(SinewAttributes.DAMAGE_RESISTANCE);
+        if (damageRes != null) {
+            damageRes.removeModifier(OpposingForce.location("tame_trial_damage_resistance"));
         }
         this.setTarget(null);
         this.setLastHurtByMob(null);
@@ -666,7 +676,7 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
     }
 
     public void slamImpact() {
-        this.slamImpact(this::isValidVictim, (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2.0F);
+        this.slamImpact(this::isValidVictim, (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.2F);
     }
 
     public void slamImpact(Predicate<LivingEntity> victims, float damage) {
@@ -699,6 +709,10 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
         ((ServerLevel) this.level()).sendParticles(OFParticleTypes.ELECTRIC_ARC.get(), this.getX(), this.getY(0.5D), this.getZ(), 8, this.getBbWidth() * 0.5D, this.getBbHeight() * 0.35D, this.getBbWidth() * 0.5D, 0.0D);
     }
 
+    public void dashWarnSound() {
+        this.level().playSound(null, this.getX(), this.getY(), this.getZ(), OFSoundEvents.ELECTRIC_CHARGE_ZAP.get(), SoundSource.HOSTILE, 2.0F, 0.6F);
+    }
+
     public void dashBlinkSound(Vec3 from) {
         this.level().playSound(null, from.x, from.y, from.z, OFSoundEvents.ELECTRIC_CHARGE_ZAP.get(), SoundSource.HOSTILE, 1.5F, 1.2F + this.random.nextFloat() * 0.3F);
     }
@@ -721,9 +735,10 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
         }
     }
 
-    public void dashHit(LivingEntity player, Vec3 direction) {
-        boolean blocking = player.isBlocking();
-        if (player.hurt(OFDamageTypes.causeElectricDamage(this.level().registryAccess(), this, this), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE))) {
+    public boolean dashHit(LivingEntity player, Vec3 direction) {
+        DamageSource source = OFDamageTypes.causeElectricDamage(this.level().registryAccess(), this, this);
+        boolean blocking = player.isDamageSourceBlocked(source);
+        if (player.hurt(source, (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE))) {
             double strength = 2.5D * (1.0D - player.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
             player.setDeltaMovement(direction.x * strength, 0.35D, direction.z * strength);
             player.hurtMarked = true;
@@ -731,6 +746,14 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
         }
         if (blocking && player instanceof Player blocker) {
             blocker.disableShield();
+        }
+        return blocking;
+    }
+
+    public void teleportTrail(Vec3 from) {
+        Vec3 reach = this.position().subtract(from);
+        if (reach.lengthSqr() > 1.0D) {
+            ((ServerLevel) this.level()).sendParticles(OFParticleTypes.ELECTRIC_BOLT.get(), from.x, from.y + 1.2D, from.z, 0, reach.x, reach.y, reach.z, 1.0D);
         }
     }
 
@@ -870,7 +893,7 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
     }
 
     public boolean isAirborneState() {
-        return this.getAnimationState() >= JUMP_START_ANIMATION && this.getAnimationState() <= SLAM_END_ANIMATION;
+        return (this.getAnimationState() >= JUMP_START_ANIMATION && this.getAnimationState() <= SLAM_END_ANIMATION) || this.getAnimationState() == FAST_JUMP_START_ANIMATION || this.getAnimationState() == FAST_SLAM_START_ANIMATION;
     }
 
     private void footstep(float[] foot, double yOffset, float scale) {
@@ -929,7 +952,7 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
         this.teleportAnimationState.animateWhen(this.getAnimationState() == TELEPORT_ANIMATION, this.tickCount);
         this.lightningCallAnimationState.animateWhen(this.getAnimationState() == LIGHTNING_CALL_ANIMATION, this.tickCount);
         this.dashAnimationState.animateWhen(this.getAnimationState() == DASH_ANIMATION, this.tickCount);
-        this.jumpStartAnimationState.animateWhen(this.getAnimationState() == JUMP_START_ANIMATION, this.tickCount);
+        this.jumpStartAnimationState.animateWhen(this.getAnimationState() == JUMP_START_ANIMATION || this.getAnimationState() == FAST_JUMP_START_ANIMATION, this.tickCount);
         this.jumpFallAnimationState.animateWhen(this.getAnimationState() == JUMP_FALL_ANIMATION, this.tickCount);
         this.airWalkAnimationState.animateWhen(this.isAirWalking(), this.tickCount);
         this.lightningCallAirAnimationState.animateWhen(this.getAnimationState() == LIGHTNING_CALL_AIR_ANIMATION, this.tickCount);
@@ -938,7 +961,7 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
         this.jumpMidairAnimationState.animateWhen(this.getAnimationState() == JUMP_MIDAIR_ANIMATION, this.tickCount);
         this.jumpMidairLeftAnimationState.animateWhen(this.getAnimationState() == JUMP_MIDAIR_LEFT_ANIMATION, this.tickCount);
         this.jumpMidairRightAnimationState.animateWhen(this.getAnimationState() == JUMP_MIDAIR_RIGHT_ANIMATION, this.tickCount);
-        this.slamStartAnimationState.animateWhen(this.getAnimationState() == SLAM_START_ANIMATION, this.tickCount);
+        this.slamStartAnimationState.animateWhen(this.getAnimationState() == SLAM_START_ANIMATION || this.getAnimationState() == FAST_SLAM_START_ANIMATION, this.tickCount);
         this.slamAnimationState.animateWhen(this.getAnimationState() == SLAM_ANIMATION, this.tickCount);
         this.slamEndAnimationState.animateWhen(this.getAnimationState() == SLAM_END_ANIMATION, this.tickCount);
         this.blessingBeckonAnimationState.animateWhen(this.getAnimationState() == BLESSING_BECKON_ANIMATION, this.tickCount);

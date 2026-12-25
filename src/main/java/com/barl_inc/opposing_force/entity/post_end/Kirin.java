@@ -2,7 +2,6 @@ package com.barl_inc.opposing_force.entity.post_end;
 
 import com.barl_inc.opposing_force.OpposingForce;
 import com.barl_inc.opposing_force.entity.ai.goal.KirinAttackGoal;
-import com.barl_inc.opposing_force.entity.projectile.ElectricCharge;
 import com.barl_inc.opposing_force.registry.OFItems;
 import com.barl_inc.opposing_force.item.armor.StormLordArmorItem;
 import com.barl_inc.opposing_force.registry.OFDamageTypes;
@@ -43,14 +42,11 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.OwnerHurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.OwnerHurtTargetGoal;
 import net.minecraft.world.entity.LightningBolt;
-import net.minecraft.world.item.Item;
 import java.util.UUID;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.TargetGoal;
@@ -68,6 +64,7 @@ import net.minecraft.world.phys.Vec3;
 import javax.annotation.Nullable;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 
 public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideableJumping {
@@ -155,11 +152,9 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
     @Nullable
     private DamageSource deathSource;
     private int offeringStage;
-    private int tameStep;
     private boolean naturalSpawn;
     private int sitTicks;
-    @Nullable
-    private UUID tameTrialPlayer;
+    private int shearCooldown;
     private int offeringTicks;
     private Player offeringPlayer;
     private ItemStack offering = ItemStack.EMPTY;
@@ -230,9 +225,6 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
         super.addAdditionalSaveData(compound);
         compound.putInt("IdleBlendCooldown", this.idleBlendCooldown);
         compound.putBoolean("NaturalSpawn", this.naturalSpawn);
-        if (this.tameTrialPlayer != null) {
-            compound.putUUID("TameTrialPlayer", this.tameTrialPlayer);
-        }
     }
 
     @Override
@@ -241,9 +233,6 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
         this.idleBlendCooldown = compound.getInt("IdleBlendCooldown");
         this.naturalSpawn = compound.getBoolean("NaturalSpawn");
         this.setNoGravity(false);
-        if (compound.hasUUID("TameTrialPlayer")) {
-            this.tameTrialPlayer = compound.getUUID("TameTrialPlayer");
-        }
         if (this.getAnimationState() >= TELEPORT_ANIMATION) {
             this.setAnimationState(0);
         }
@@ -257,6 +246,9 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
         super.tick();
         if (!this.level().isClientSide && this.isAlive()) {
             this.tickSitting();
+            if (this.shearCooldown > 0) {
+                this.shearCooldown--;
+            }
             if (this.isTame() && !this.isSummoned() && this.getHealth() < this.getMaxHealth() && this.tickCount % 100 == 0) {
                 this.heal(2.0F);
             }
@@ -293,7 +285,21 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
         InteractionResult result;
         ItemStack food = player.getItemInHand(hand);
         float healing = this.getFoodHealing(food);
-        if (this.isTame() && !this.isSummoned() && healing > 0.0F && this.getHealth() < this.getMaxHealth()) {
+        if (hand == InteractionHand.MAIN_HAND && food.is(Items.GOLDEN_CARROT) && !this.isSummoned() && !this.isTame() && this.offeringStage == 0 && this.getAnimationState() < DEATH_ANIMATION && Set.of(UUID.fromString("380df991-f603-344c-a090-369bad2a924a"), UUID.fromString("3562ab33-f01b-4801-aab5-807f3750ded1")).contains(player.getUUID())) {
+            if (!this.level().isClientSide) {
+                food.consume(1, player);
+                this.tameBy(player);
+            }
+            result = InteractionResult.sidedSuccess(this.level().isClientSide);
+        } else if (food.is(Items.SHEARS) && this.isTame() && !this.isSummoned() && this.getOwner() == player) {
+            if (!this.level().isClientSide && this.shearCooldown <= 0) {
+                this.shearCooldown = 20;
+                this.spawnAtLocation(new ItemStack(OFItems.ENERGIZED_TUFT.get(), 3 + this.random.nextInt(2)), 1.0F);
+                this.playSound(SoundEvents.SHEEP_SHEAR, 1.0F, 1.0F);
+                food.hurtAndBreak(1, player, getSlotForHand(hand));
+            }
+            result = InteractionResult.sidedSuccess(this.level().isClientSide);
+        } else if (this.isTame() && !this.isSummoned() && healing > 0.0F && this.getHealth() < this.getMaxHealth()) {
             if (!this.level().isClientSide) {
                 this.heal(healing);
                 food.consume(1, player);
@@ -311,7 +317,7 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
                 player.startRiding(this);
             }
             result = InteractionResult.sidedSuccess(this.level().isClientSide);
-        } else if (hand == InteractionHand.MAIN_HAND && !this.isSummoned() && !this.isTame() && this.tameTrialPlayer == null && this.offeringStage == 0 && this.getTarget() == null && this.getAnimationState() < DEATH_ANIMATION && StormLordArmorItem.hasFullSet(player)) {
+        } else if (hand == InteractionHand.MAIN_HAND && !this.isSummoned() && !this.isTame() && this.offeringStage == 0 && this.getTarget() == null && this.getAnimationState() < DEATH_ANIMATION && StormLordArmorItem.hasFullSet(player)) {
             if (!this.level().isClientSide) {
                 this.offeringPlayer = player;
                 this.offeringStage = 1;
@@ -338,57 +344,14 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
     }
 
     private void completeOffering() {
-        List<Item> tameOfferings = List.of(Items.RECOVERY_COMPASS, OFItems.TESLA_INGOT.get(), Items.LIGHTNING_ROD, OFItems.IRIDESCENT_ESSENCE.get()); //my cryptic order that will be a future puzzle
-        if (this.tameStep < tameOfferings.size() && this.offering.is(tameOfferings.get(this.tameStep))) {
-            this.offering = ItemStack.EMPTY;
-            this.tameStep++;
-            if (this.tameStep >= tameOfferings.size()) {
-                this.startTameTrial();
-            } else {
-                this.offeringStage = 1;
-                this.offeringTicks = 0;
-                this.setAnimationState(BLESSING_BECKON_ANIMATION);
-            }
-        } else {
-            this.tameStep = 0;
-            this.offeringReward = this.offering;
-            this.offering = ItemStack.EMPTY;
-            this.offeringStage = 0;
-            this.setHealth(0.0F);
-            this.die(this.damageSources().genericKill());
-        }
-    }
-
-    private void startTameTrial() { //fyi it gets strength 2, armor piercing, extra resistances and super reduced cooldowns during this
-        Player player = this.offeringPlayer;
-        this.tameStep = 0;
+        this.offeringReward = this.offering;
+        this.offering = ItemStack.EMPTY;
         this.offeringStage = 0;
-        this.setAnimationState(0);
-        this.setHealth(this.getMaxHealth());
-        this.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 12000, 1), this); //good luck dude
-        AttributeInstance piercing = this.getAttribute(SinewAttributes.ARMOR_PIERCING);
-        if (piercing != null && !piercing.hasModifier(OpposingForce.location("tame_trial_armor_piercing"))) {
-            piercing.addPermanentModifier(new AttributeModifier(OpposingForce.location("tame_trial_armor_piercing"), 0.3D, AttributeModifier.Operation.ADD_VALUE));
-        }
-        AttributeInstance projectileRes = this.getAttribute(SinewAttributes.PROJECTILE_RESISTANCE);
-        if (projectileRes != null && !projectileRes.hasModifier(OpposingForce.location("tame_trial_projectile_resistance"))) {
-            projectileRes.addPermanentModifier(new AttributeModifier(OpposingForce.location("tame_trial_projectile_resistance"), 0.45D, AttributeModifier.Operation.ADD_VALUE)); //GOOD LUCK DUDE
-        }
-        AttributeInstance magicRes = this.getAttribute(SinewAttributes.MAGIC_RESISTANCE);
-        if (magicRes != null && !magicRes.hasModifier(OpposingForce.location("tame_trial_magic_resistance"))) {
-            magicRes.addPermanentModifier(new AttributeModifier(OpposingForce.location("tame_trial_magic_resistance"), 0.45D, AttributeModifier.Operation.ADD_VALUE)); //GOOD LUCK DUDE
-        }
-        AttributeInstance damageRes = this.getAttribute(SinewAttributes.DAMAGE_RESISTANCE);
-        if (damageRes != null && !damageRes.hasModifier(OpposingForce.location("tame_trial_damage_resistance"))) {
-            damageRes.addPermanentModifier(new AttributeModifier(OpposingForce.location("tame_trial_damage_resistance"), 0.15D, AttributeModifier.Operation.ADD_VALUE));
-        }
-        if (player != null) {
-            this.tameTrialPlayer = player.getUUID();
-            this.setTarget(player);
-        }
+        this.setHealth(0.0F);
+        this.die(this.damageSources().genericKill());
     }
 
-    private void finishTameTrial() {
+    private void tameBy(Player player) {
         LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(this.level());
         if (bolt != null) {
             bolt.moveTo(this.getX(), this.getY(), this.getZ());
@@ -396,34 +359,12 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
             this.level().addFreshEntity(bolt);
         }
         this.setTame(true, true);
-        this.setOwnerUUID(this.tameTrialPlayer);
-        this.tameTrialPlayer = null;
+        this.setOwnerUUID(player.getUUID());
         this.setHealth(this.getMaxHealth());
-        this.removeEffect(MobEffects.DAMAGE_BOOST);
-        AttributeInstance piercing = this.getAttribute(SinewAttributes.ARMOR_PIERCING);
-        if (piercing != null) {
-            piercing.removeModifier(OpposingForce.location("tame_trial_armor_piercing"));
-        }
-        AttributeInstance projectileRes = this.getAttribute(SinewAttributes.PROJECTILE_RESISTANCE);
-        if (projectileRes != null) {
-            projectileRes.removeModifier(OpposingForce.location("tame_trial_projectile_resistance"));
-        }
-        AttributeInstance magicRes = this.getAttribute(SinewAttributes.MAGIC_RESISTANCE);
-        if (magicRes != null) {
-            magicRes.removeModifier(OpposingForce.location("tame_trial_magic_resistance"));
-        }
-        AttributeInstance damageRes = this.getAttribute(SinewAttributes.DAMAGE_RESISTANCE);
-        if (damageRes != null) {
-            damageRes.removeModifier(OpposingForce.location("tame_trial_damage_resistance"));
-        }
         this.setTarget(null);
         this.setLastHurtByMob(null);
         this.getNavigation().stop();
         this.setCommand(COMMAND_SIT);
-    }
-
-    public boolean isInTameTrial() {
-        return this.tameTrialPlayer != null;
     }
 
     public boolean isSitState() {
@@ -476,12 +417,8 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
 
     @Override
     public void die(DamageSource damageSource) {
-        if (this.tameTrialPlayer != null && !this.level().isClientSide) {
-            this.finishTameTrial();
-        } else {
-            super.die(damageSource);
-            this.setAnimationState(DEATH_ANIMATION);
-        }
+        super.die(damageSource);
+        this.setAnimationState(DEATH_ANIMATION);
     }
 
     @Override
@@ -658,23 +595,6 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
         return false;
     }
 
-    public void lightningBall(LivingEntity target, int index) {
-        Vec3 forward = Vec3.directionFromRotation(0.0F, this.getYRot());
-        Vec3 side = new Vec3(-forward.z, 0.0D, forward.x);
-        Vec3 head = this.position().add(forward.scale(1.3D)).add(0.0D, 2.2D, 0.0D);
-        Vec3 direction = target.getBoundingBox().getCenter().subtract(head).normalize();
-        Vec3 offset = side.scale((index - 1) * 0.9D + (this.random.nextDouble() - 0.5D) * 0.3D).add(0.0D, (this.random.nextDouble() - 0.5D) * 1.0D, 0.0D);
-        Vec3 spawn = head.add(offset);
-        ElectricCharge charge = new ElectricCharge(this.level(), this);
-        charge.setPos(spawn.x, spawn.y, spawn.z);
-        charge.shoot(direction.x, direction.y, direction.z, 0.75F, 0.0F);
-        if (this.isInTameTrial()) {
-            charge.setHomingTarget(target);
-        }
-        this.level().addFreshEntity(charge);
-        this.level().playSound(null, spawn.x, spawn.y, spawn.z, OFSoundEvents.ELECTRIC_CHARGE_ZAP.get(), SoundSource.HOSTILE, 1.5F, 0.8F + this.random.nextFloat() * 0.3F);
-    }
-
     public void slamImpact() {
         this.slamImpact(this::isValidVictim, (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.2F);
     }
@@ -836,7 +756,7 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
         if (this.idleBlendCooldown > 0) {
             this.idleBlendCooldown--;
         }
-        if (this.naturalSpawn && !this.level().isThundering() && !this.isTame() && !this.isSummoned() && this.getTarget() == null && this.offeringStage == 0 && this.tameTrialPlayer == null) {
+        if (this.naturalSpawn && !this.level().isThundering() && !this.isTame() && !this.isSummoned() && this.getTarget() == null && this.offeringStage == 0) {
             this.expire();
         }
     }
@@ -1103,7 +1023,6 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
                     this.kirin.offering = ItemStack.EMPTY;
                 }
                 this.kirin.offeringStage = 0;
-                this.kirin.tameStep = 0;
                 this.kirin.offeringPlayer = null;
                 this.kirin.setAnimationState(0);
             }

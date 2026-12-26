@@ -104,6 +104,7 @@
   "entity.opposing_force.terror": "Terror",
   "entity.opposing_force.tesla_bolt": "Tesla Bolt",
   "entity.opposing_force.volt": "Volt",
+  "entity.opposing_force.zip": "Zip",
   "item.opposing_force.acid_charge": "Acid Charge",
   "item.opposing_force.acid_charge.description": "Throwable",
   "item.opposing_force.bewilder_spawn_egg": "Bewilder Spawn Egg",
@@ -286,6 +287,7 @@
   "item.opposing_force.voltaic_carapace": "Voltaic Carapace",
   "item.opposing_force.water_walkers": "Water Walkers",
   "item.opposing_force.water_walking.description": "+Water Walking",
+  "item.opposing_force.zip_spawn_egg": "Zip Spawn Egg",
   "jukebox_song.opposing_force.slayser": "ChipsTheCat - Slayser",
   "pack.opposing_force.protection_tweaks": "Opposing Force Protection Tweaks",
   "subtitles.opposing_force.acid_burning": "Acid burns",
@@ -346,5 +348,8 @@
   "subtitles.opposing_force.volt_idle": "Volt hums",
   "subtitles.opposing_force.volt_shoot": "Volt shoots",
   "subtitles.opposing_force.volt_squish": "Volt squishes",
+  "subtitles.opposing_force.zip_death": "Zip dies",
+  "subtitles.opposing_force.zip_hurt": "Zip hurts",
+  "subtitles.opposing_force.zip_idle": "Zip chitters",
   "subtitles.opposing_force.zombie_reinforcement": "Zombie summons reinforcement"
 }

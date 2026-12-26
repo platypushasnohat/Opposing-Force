@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#opposing_force:has_spruce_trees",
+  "spawners": {
+    "type": "opposing_force:zip",
+    "maxCount": 1,
+    "minCount": 1,
+    "weight": 12
+  }
+}

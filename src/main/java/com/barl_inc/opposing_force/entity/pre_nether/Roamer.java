@@ -25,6 +25,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.Tags;
@@ -46,6 +47,7 @@ public class Roamer extends AnimatedMonster implements SpectralEntity {
     @Nullable
     private Player starer;
     private boolean naturallySpawned;
+    private int forcedTeleports;
 
     public Roamer(EntityType<? extends Roamer> entityType, Level level) {
         super(entityType, level);
@@ -68,6 +70,7 @@ public class Roamer extends AnimatedMonster implements SpectralEntity {
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new RoamerDisappearGoal(this));
+        this.goalSelector.addGoal(1, new RoamerKeepDistanceGoal(this));
         this.goalSelector.addGoal(2, new RoamerIdleGoal(this, LOOK_AROUND_ANIMATION, 120));
         this.goalSelector.addGoal(2, new RoamerIdleGoal(this, TWEAKING_ANIMATION, 80));
         this.goalSelector.addGoal(3, new StalkGoal(this));
@@ -86,12 +89,14 @@ public class Roamer extends AnimatedMonster implements SpectralEntity {
     public void addAdditionalSaveData(CompoundTag compound) {
         super.addAdditionalSaveData(compound);
         compound.putBoolean("NaturallySpawned", this.naturallySpawned);
+        compound.putInt("ForcedTeleports", this.forcedTeleports);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag compound) {
         super.readAdditionalSaveData(compound);
         this.naturallySpawned = compound.getBoolean("NaturallySpawned");
+        this.forcedTeleports = compound.getInt("ForcedTeleports");
     }
 
     @Override
@@ -114,8 +119,23 @@ public class Roamer extends AnimatedMonster implements SpectralEntity {
         } else if (++this.lookAwayTicks > 10) {
             this.stareTicks = 0;
         }
+        this.stopPathsNearPlayers();
         if (this.naturallySpawned && this.level().isDay() && !this.hasCustomName() && !this.isPersistenceRequired()) {
             this.discard();
+        }
+    }
+
+    private void stopPathsNearPlayers() {
+        Path path = this.getNavigation().getPath();
+        Player player = this.level().getNearestPlayer(this, 48.0D);
+        if (path != null && !path.isDone() && player != null && this.distanceToSqr(player) > 64.0D) {
+            boolean nearPlayer = false;
+            for (int i = path.getNextNodeIndex(); i < path.getNodeCount() && !nearPlayer; i++) {
+                nearPlayer = path.getNode(i).asVec3().distanceToSqr(player.position()) < 64.0D;
+            }
+            if (nearPlayer) {
+                this.getNavigation().stop();
+            }
         }
     }
 
@@ -206,8 +226,10 @@ public class Roamer extends AnimatedMonster implements SpectralEntity {
         public void start() {
             Player starer = this.roamer.starer;
             this.timer = 0;
-            if (this.roamer.getRandom().nextInt(10) == 0 && !starer.isPassenger() && !starer.isVehicle()) {
+            this.roamer.forcedTeleports++;
+            if (this.roamer.forcedTeleports >= 5 && !starer.isPassenger() && !starer.isVehicle()) {
                 this.swapTarget = starer;
+                this.roamer.forcedTeleports = 0;
             } else {
                 this.swapTarget = this.roamer.level().getEntitiesOfClass(LivingEntity.class, this.roamer.getBoundingBox().inflate(24.0D), this::canSwapWith).stream()
                         .max(Comparator.comparingDouble(this.roamer::distanceToSqr))
@@ -270,6 +292,66 @@ public class Roamer extends AnimatedMonster implements SpectralEntity {
                 }
             }
             return null;
+        }
+    }
+
+    private static class RoamerKeepDistanceGoal extends Goal {
+
+        private final Roamer roamer;
+        @Nullable
+        private Player player;
+
+        public RoamerKeepDistanceGoal(Roamer roamer) {
+            this.roamer = roamer;
+            this.setFlags(EnumSet.of(Flag.MOVE));
+        }
+
+        @Override
+        public boolean canUse() {
+            this.player = this.roamer.level().getNearestPlayer(this.roamer, 8.0D);
+            return this.player != null;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return this.player != null && this.player.isAlive() && !this.player.isSpectator() && !this.roamer.getNavigation().isDone();
+        }
+
+        @Override
+        public void start() {
+            this.moveAway();
+        }
+
+        @Override
+        public void stop() {
+            this.player = null;
+        }
+
+        @Override
+        public boolean requiresUpdateEveryTick() {
+            return true;
+        }
+
+        @Override
+        public void tick() {
+            if (this.player != null && this.roamer.tickCount % 10 == 0 && this.roamer.closerThan(this.player, 8.0D)) {
+                this.moveAway();
+            }
+        }
+
+        private void moveAway() {
+            Vec3 best = null;
+            double bestDistance = this.roamer.distanceToSqr(this.player);
+            for (int i = 0; i < 10; i++) {
+                Vec3 away = DefaultRandomPos.getPosAway(this.roamer, 16, 7, this.player.position());
+                if (away != null && away.distanceToSqr(this.player.position()) > bestDistance) {
+                    best = away;
+                    bestDistance = away.distanceToSqr(this.player.position());
+                }
+            }
+            if (best != null) {
+                this.roamer.getNavigation().moveTo(best.x, best.y, best.z, 1.2D);
+            }
         }
     }
 

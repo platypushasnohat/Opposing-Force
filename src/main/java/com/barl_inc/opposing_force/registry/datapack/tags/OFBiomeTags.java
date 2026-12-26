@@ -19,6 +19,7 @@ public class OFBiomeTags {
     public static final TagKey<Biome> HAS_WINDSWEPT_SAVANNA_MONSTERS = modBiomeTag("has_monster/windswept_savanna");
     public static final TagKey<Biome> HAS_WOODED_BADLANDS_MONSTERS = modBiomeTag("has_monster/wooded_badlands");
     public static final TagKey<Biome> HAS_CHERRY_GROVE_MONSTERS = modBiomeTag("has_monster/cherry_grove");
+    public static final TagKey<Biome> HAS_SPRUCE_TREES = modBiomeTag("has_spruce_trees");
 
     public static final TagKey<Biome> HAS_MOTIF_RUIN = modBiomeTag("has_structure/motif_ruin");
 

@@ -126,6 +126,7 @@ public class CommonEvents {
         event.put(OFEntities.KIRIN.get(), Kirin.registerAttributes().build());
         event.put(OFEntities.SHOCKER.get(), Shocker.registerAttributes().build());
         event.put(OFEntities.VOLT.get(), Volt.registerAttributes().build());
+        event.put(OFEntities.ZIP.get(), Zip.registerAttributes().build());
     }
 
     @SubscribeEvent
@@ -152,6 +153,7 @@ public class CommonEvents {
         event.register(OFEntities.KIRIN.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Kirin::checkKirinSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
         event.register(OFEntities.SHOCKER.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, AnimatedMonster::checkMonsterSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
         event.register(OFEntities.VOLT.get(), Volt::isValidSpawnPosition, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Volt::checkVoltSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
+        event.register(OFEntities.ZIP.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, AnimatedMonster::checkMonsterSpawnRules, RegisterSpawnPlacementsEvent.Operation.AND);
     }
 
     @SubscribeEvent

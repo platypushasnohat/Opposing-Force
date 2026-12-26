@@ -60,6 +60,7 @@ public class OFItems {
     public static final DeferredItem<Item> ACID_CHARGE = registerItem("acid_charge", () -> new AcidChargeItem(new Item.Properties()));
 
     public static final DeferredItem<Item> VOLT_SPAWN_EGG = registerSpawnEggItem("volt", OFEntities.VOLT, 0x2c1538, 0x00bfff);
+    public static final DeferredItem<Item> ZIP_SPAWN_EGG = registerSpawnEggItem("zip", OFEntities.ZIP, 0x2f4f5c, 0x7fe0e6);
     public static final DeferredItem<Item> ELECTRIC_CHARGE = registerItem("electric_charge", () -> new ElectricChargeItem(new Item.Properties()));
     public static final DeferredItem<Item> TESLA_INGOT = registerItem("tesla_ingot", () -> new Item(new Item.Properties()));
     public static final DeferredItem<Item> TESLA_CANNON = registerItem("tesla_cannon", () -> new TeslaCannonItem(new Item.Properties().stacksTo(1).durability(930)));

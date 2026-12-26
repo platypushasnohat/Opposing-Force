@@ -49,6 +49,7 @@ public class OFBiomeModifiers {
         addSpawn(context, "kirin", OFBiomeTags.HAS_SAVANNA_MONSTERS, new MobSpawnSettings.SpawnerData(OFEntities.KIRIN.get(), 5, 1, 1));
         addSpawn(context, "shocker", OFBiomeTags.HAS_OVERWORLD_MONSTERS, new MobSpawnSettings.SpawnerData(OFEntities.SHOCKER.get(), 10, 1, 2));
         addSpawn(context, "volt", OFBiomeTags.HAS_OVERWORLD_MONSTERS, new MobSpawnSettings.SpawnerData(OFEntities.VOLT.get(), 16, 1, 2));
+        addSpawn(context, "zip", OFBiomeTags.HAS_SPRUCE_TREES, new MobSpawnSettings.SpawnerData(OFEntities.ZIP.get(), 12, 1, 1));
     }
 
     @SafeVarargs

@@ -88,6 +88,10 @@ public class OFSoundEvents {
     public static final DeferredHolder<SoundEvent, SoundEvent> TESLA_BOW_CHARGED = registerSoundEvent("tesla_bow_charged");
     public static final DeferredHolder<SoundEvent, SoundEvent> TESLA_BOW_SHOOT = registerSoundEvent("tesla_bow_shoot");
 
+    public static final DeferredHolder<SoundEvent, SoundEvent> ZIP_IDLE = registerSoundEvent("zip_idle");
+    public static final DeferredHolder<SoundEvent, SoundEvent> ZIP_HURT = registerSoundEvent("zip_hurt");
+    public static final DeferredHolder<SoundEvent, SoundEvent> ZIP_DEATH = registerSoundEvent("zip_death");
+
     private static DeferredHolder<SoundEvent, SoundEvent> registerSoundEvent(String soundName) {
         return SOUND_EVENT.register(soundName, () -> SoundEvent.createVariableRangeEvent(OpposingForce.location(soundName)));
     }

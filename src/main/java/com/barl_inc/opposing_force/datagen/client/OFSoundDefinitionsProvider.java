@@ -242,5 +242,21 @@ public class OFSoundDefinitionsProvider extends SinewSoundDefinitionsProvider {
         this.registerSound(OFSoundEvents.TESLA_BOW_SHOOT,
                 sound(OpposingForce.location("item/tesla_bow/shoot1"))
         );
+        this.registerSound(OFSoundEvents.ZIP_IDLE,
+                sound(ResourceLocation.withDefaultNamespace("mob/rabbit/idle1")).pitch(1.3F),
+                sound(ResourceLocation.withDefaultNamespace("mob/rabbit/idle2")).pitch(1.3F),
+                sound(ResourceLocation.withDefaultNamespace("mob/rabbit/idle3")).pitch(1.3F),
+                sound(ResourceLocation.withDefaultNamespace("mob/rabbit/idle4")).pitch(1.3F)
+        );
+        this.registerSound(OFSoundEvents.ZIP_HURT,
+                sound(ResourceLocation.withDefaultNamespace("mob/rabbit/hurt1")).pitch(1.3F),
+                sound(ResourceLocation.withDefaultNamespace("mob/rabbit/hurt2")).pitch(1.3F),
+                sound(ResourceLocation.withDefaultNamespace("mob/rabbit/hurt3")).pitch(1.3F),
+                sound(ResourceLocation.withDefaultNamespace("mob/rabbit/hurt4")).pitch(1.3F)
+        );
+        this.registerSound(OFSoundEvents.ZIP_DEATH,
+                sound(ResourceLocation.withDefaultNamespace("mob/fox/death1")).pitch(1.4F),
+                sound(ResourceLocation.withDefaultNamespace("mob/fox/death2")).pitch(1.4F)
+        );
     }
 }

@@ -99,6 +99,10 @@ public class OFLanguageProvider extends SinewLanguageProvider {
         this.addSound(OFSoundEvents.TESLA_BOW_CHARGED, "Tesla Cannon charges");
         this.addSound(OFSoundEvents.TESLA_BOW_SHOOT, "Tesla Cannon fires");
 
+        this.addSound(OFSoundEvents.ZIP_IDLE, "Zip chitters");
+        this.addSound(OFSoundEvents.ZIP_HURT, "Zip hurts");
+        this.addSound(OFSoundEvents.ZIP_DEATH, "Zip dies");
+
         this.add(OFItems.TRI_BLASTER.get(), "Tri-Blaster");
 
         this.add(OFItems.DISABLED_LASER_BLADE.get(), "Laser Blade");

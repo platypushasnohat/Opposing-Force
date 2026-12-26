@@ -112,6 +112,7 @@ public class ClientEvents {
         event.registerEntityRenderer(OFEntities.KIRIN.get(), KirinRenderer::new);
         event.registerEntityRenderer(OFEntities.SHOCKER.get(), ShockerRenderer::new);
         event.registerEntityRenderer(OFEntities.VOLT.get(), VoltRenderer::new);
+        event.registerEntityRenderer(OFEntities.ZIP.get(), ZipRenderer::new);
 
         event.registerEntityRenderer(OFEntities.DICER_LASER.get(), DicerLaserRenderer::new);
         event.registerEntityRenderer(OFEntities.LASER_BOLT.get(), LaserBoltRenderer::new);
@@ -161,6 +162,7 @@ public class ClientEvents {
         event.registerLayerDefinition(OFModelLayers.SHOCKER, ShockerModel::createBodyLayer);
         event.registerLayerDefinition(OFModelLayers.VOLT, () -> VoltModel.createBodyLayer(CubeDeformation.NONE));
         event.registerLayerDefinition(OFModelLayers.VOLT_CHARGED, () -> VoltModel.createBodyLayer(new CubeDeformation(1.0F)));
+        event.registerLayerDefinition(OFModelLayers.ZIP, ZipModel::createBodyLayer);
 
         event.registerLayerDefinition(OFModelLayers.LASER_BOLT, LaserBoltModel::createBodyLayer);
         event.registerLayerDefinition(OFModelLayers.ACID_CHARGE, AcidChargeModel::createBodyLayer);

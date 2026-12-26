@@ -52,7 +52,7 @@ public class Furball extends AnimatedMonster {
     public static AttributeSupplier.Builder registerAttributes() {
         return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 14.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.28D)
+                .add(Attributes.MOVEMENT_SPEED, 0.25D)
                 .add(Attributes.ATTACK_DAMAGE, 4.0D)
                 .add(Attributes.STEP_HEIGHT, 1.2D);
     }
@@ -197,7 +197,7 @@ public class Furball extends AnimatedMonster {
             if (this.timer > 10) {
                 this.furball.setAnimationState(0);
                 this.timer = 0;
-                this.attackCooldown = 5 + this.furball.getRandom().nextInt(3);
+                this.attackCooldown = 15 + this.furball.getRandom().nextInt(6);
                 this.attackState = 0;
             }
         }
@@ -230,7 +230,7 @@ public class Furball extends AnimatedMonster {
                 this.furball.setAnimationState(0);
                 this.timer = 0;
                 this.jumpCooldown = 60 + this.furball.getRandom().nextInt(40);
-                this.attackCooldown = 5 + this.furball.getRandom().nextInt(3);
+                this.attackCooldown = 15 + this.furball.getRandom().nextInt(6);
                 this.attackState = 0;
             }
         }

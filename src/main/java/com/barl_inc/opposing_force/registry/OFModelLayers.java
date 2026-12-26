@@ -28,6 +28,7 @@ public class OFModelLayers {
     public static final ModelLayerLocation SHOCKER = register("shocker");
     public static final ModelLayerLocation VOLT = register("volt");
     public static final ModelLayerLocation VOLT_CHARGED = register("volt_charged");
+    public static final ModelLayerLocation ZIP = register("zip");
 
     public static final ModelLayerLocation LASER_BOLT = register("laser_bolt");
 

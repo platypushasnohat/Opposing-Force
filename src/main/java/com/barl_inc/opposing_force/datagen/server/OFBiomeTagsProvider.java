@@ -49,5 +49,16 @@ public class OFBiomeTagsProvider extends BiomeTagsProvider {
         this.tag(OFBiomeTags.HAS_CHERRY_GROVE_MONSTERS).add(
                 Biomes.CHERRY_GROVE
         );
+        this.tag(OFBiomeTags.HAS_SPRUCE_TREES).add(
+                Biomes.TAIGA,
+                Biomes.SNOWY_TAIGA,
+                Biomes.OLD_GROWTH_PINE_TAIGA,
+                Biomes.OLD_GROWTH_SPRUCE_TAIGA,
+                Biomes.GROVE,
+                Biomes.WINDSWEPT_FOREST,
+                Biomes.WINDSWEPT_HILLS,
+                Biomes.WINDSWEPT_GRAVELLY_HILLS,
+                Biomes.SNOWY_PLAINS
+        );
 	}
 }

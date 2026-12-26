@@ -48,6 +48,7 @@ public class OFEntities {
     public static final DeferredHolder<EntityType<?>, EntityType<Kirin>> KIRIN = registerEntity("kirin", Kirin::new, MobCategory.MONSTER, builder -> builder.sized(1.5F, 3.2F).eyeHeight(2.8F).clientTrackingRange(10));
     public static final DeferredHolder<EntityType<?>, EntityType<Shocker>> SHOCKER = registerEntity("shocker", Shocker::new, MobCategory.MONSTER, builder -> builder.sized(1.1F, 0.5F).eyeHeight(0.35F).clientTrackingRange(8));
     public static final DeferredHolder<EntityType<?>, EntityType<Volt>> VOLT = registerEntity("volt", Volt::new, MobCategory.MONSTER, builder -> builder.sized(1.0F, 1.5F).eyeHeight(1.3125F).clientTrackingRange(8));
+    public static final DeferredHolder<EntityType<?>, EntityType<Zip>> ZIP = registerEntity("zip", Zip::new, MobCategory.MONSTER, builder -> builder.sized(0.7F, 1.3F).eyeHeight(0.4F).clientTrackingRange(8));
 
     //other
     public static final DeferredHolder<EntityType<?>, EntityType<DicerLaser>> DICER_LASER = registerEntity("dicer_laser", DicerLaser::new, MobCategory.MISC, builder -> builder.sized(0.1F, 0.1F).setUpdateInterval(1).clientTrackingRange(4).fireImmune());

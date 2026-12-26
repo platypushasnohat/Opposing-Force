@@ -41,24 +41,27 @@ public class TeslaCannonAnimations {
         return isHolding(entity) && !(stack.getItem() instanceof TeslaCannonItem);
     }
 
-    public static boolean poseArm(LivingEntity entity, HumanoidModel<?> model, boolean left) {
-        boolean holding = isHolding(entity);
-        if (holding) {
-            InteractionHand cannonHand = entity.getMainHandItem().getItem() instanceof TeslaCannonItem ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
-            HumanoidArm cannonArm = cannonHand == InteractionHand.MAIN_HAND ? entity.getMainArm() : entity.getMainArm().getOpposite();
-            boolean support = (cannonArm == HumanoidArm.LEFT) != left;
-            int invert = left ? -1 : 1;
-            ModelPart arm = left ? model.leftArm : model.rightArm;
-            ModelPart head = model.head;
-            if (isCharging(entity, cannonHand)) {
-                arm.xRot = support ? -1.5F + head.xRot : -Mth.HALF_PI + head.xRot + 0.1F;
-                arm.yRot = -(support ? 0.55F : 0.45F) * invert + head.yRot;
-            } else {
-                arm.xRot = support ? -0.75F : -0.85F;
-                arm.yRot = -(support ? 0.6F : 0.45F) * invert;
-            }
-            arm.zRot = 0.0F;
+    public static void poseArms(HumanoidModel<?> model, LivingEntity entity) {
+        if (isHolding(entity)) {
+            poseArm(entity, model, true);
+            poseArm(entity, model, false);
         }
-        return holding;
+    }
+
+    private static void poseArm(LivingEntity entity, HumanoidModel<?> model, boolean left) {
+        InteractionHand cannonHand = entity.getMainHandItem().getItem() instanceof TeslaCannonItem ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+        HumanoidArm cannonArm = cannonHand == InteractionHand.MAIN_HAND ? entity.getMainArm() : entity.getMainArm().getOpposite();
+        boolean support = (cannonArm == HumanoidArm.LEFT) != left;
+        int invert = left ? -1 : 1;
+        ModelPart arm = left ? model.leftArm : model.rightArm;
+        ModelPart head = model.head;
+        if (isCharging(entity, cannonHand)) {
+            arm.xRot = support ? -1.5F + head.xRot : -Mth.HALF_PI + head.xRot + 0.1F;
+            arm.yRot = -(support ? 0.55F : 0.45F) * invert + head.yRot;
+        } else {
+            arm.xRot = support ? -0.75F : -0.85F;
+            arm.yRot = -(support ? 0.6F : 0.45F) * invert;
+        }
+        arm.zRot = 0.0F;
     }
 }

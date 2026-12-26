@@ -2,6 +2,7 @@ package com.barl_inc.opposing_force.mixins;
 
 import com.barl_inc.opposing_force.client.render.item.SpearAnimations;
 import com.barl_inc.opposing_force.client.render.item.TachiAnimations;
+import com.barl_inc.opposing_force.client.render.item.TeslaCannonAnimations;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,5 +27,6 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
     @Inject(at = @At("TAIL"), method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V")
     private void opposingForce$setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
         TachiAnimations.poseBody((HumanoidModel<T>) (Object) this, entity);
+        TeslaCannonAnimations.poseArms((HumanoidModel<T>) (Object) this, entity);
     }
 }

@@ -283,9 +283,6 @@ public class ClientEvents {
         if (SpearAnimations.poseArm(player, humanoidModel, left)) {
             event.setResult(TriState.TRUE);
         }
-        if (TeslaCannonAnimations.poseArm(player, humanoidModel, left)) {
-            event.setResult(TriState.TRUE);
-        }
     }
 
     private static boolean poseGunArm(HumanoidModel<?> humanoidModel, boolean left, ItemStack stack, ItemStack other) {

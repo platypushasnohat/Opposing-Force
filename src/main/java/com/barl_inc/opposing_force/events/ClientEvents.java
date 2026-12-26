@@ -23,6 +23,7 @@ import com.barl_inc.opposing_force.client.render.entity.pre_nether.*;
 import com.barl_inc.opposing_force.client.render.item.OFItemExtensions;
 import com.barl_inc.opposing_force.client.render.item.SpearAnimations;
 import com.barl_inc.opposing_force.client.render.item.TachiAnimations;
+import com.barl_inc.opposing_force.client.render.item.TeslaCannonAnimations;
 import com.barl_inc.opposing_force.client.render.shader.ManiaTrip;
 import com.barl_inc.opposing_force.client.render.shader.SpectralLensOverlay;
 import com.barl_inc.opposing_force.client.utils.MidairJumpHandler;
@@ -132,6 +133,7 @@ public class ClientEvents {
         event.registerEntityRenderer(OFEntities.MANIA_BRAIN.get(), ManiaBrainRenderer::new);
         event.registerEntityRenderer(EntityType.LIGHTNING_BOLT, OFLightningBoltRenderer::new);
         event.registerEntityRenderer(OFEntities.SUPER_LIGHTNING_BOLT.get(), OFLightningBoltRenderer::new);
+        event.registerEntityRenderer(OFEntities.TESLA_BOLT.get(), TeslaBoltRenderer::new);
     }
 
     @SubscribeEvent
@@ -228,6 +230,7 @@ public class ClientEvents {
         event.registerItem(OFItemExtensions.itemExtensions, OFItems.BOOMSTICK.get());
         event.registerItem(OFItemExtensions.itemExtensions, OFItems.GORLOFF.get());
         event.registerItem(OFItemExtensions.itemExtensions, OFItems.MANIA.get());
+        event.registerItem(TeslaCannonAnimations.EXTENSIONS, OFItems.TESLA_CANNON.get());
         event.registerItem(SpearAnimations.EXTENSIONS, OFItems.TUNING_FORK.get(), OFItems.CHITIN_LANCE.get());
         event.registerItem(TachiAnimations.EXTENSIONS, OFItems.TACHI.get());
         event.registerItem(new IClientItemExtensions() {
@@ -278,6 +281,9 @@ public class ClientEvents {
             arm.yRot = 0.0F;
         }
         if (SpearAnimations.poseArm(player, humanoidModel, left)) {
+            event.setResult(TriState.TRUE);
+        }
+        if (TeslaCannonAnimations.poseArm(player, humanoidModel, left)) {
             event.setResult(TriState.TRUE);
         }
     }
@@ -382,6 +388,9 @@ public class ClientEvents {
     @SubscribeEvent
     public static void onRenderHand(RenderHandEvent event) {
         if (event.getItemStack().getItem() instanceof SpectralShieldItem && SpectralShieldLayer.hasShields(Minecraft.getInstance().player)) {
+            event.setCanceled(true);
+        }
+        if (TeslaCannonAnimations.hidesItem(Minecraft.getInstance().player, event.getItemStack())) {
             event.setCanceled(true);
         }
     }

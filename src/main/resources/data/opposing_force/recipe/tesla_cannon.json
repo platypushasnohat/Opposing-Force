@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "#": {
+      "item": "opposing_force:tesla_ingot"
+    },
+    "A": {
+      "item": "opposing_force:electric_charge"
+    },
+    "X": {
+      "tag": "c:strings"
+    },
+    "Z": {
+      "item": "minecraft:tripwire_hook"
+    },
+    "Y": {
+      "tag": "c:rods/wooden"
+    }
+  },
+  "pattern": [
+    "#A#",
+    "XZX",
+    " Y "
+  ],
+  "result": {
+    "count": 1,
+    "id": "opposing_force:tesla_cannon"
+  }
+}

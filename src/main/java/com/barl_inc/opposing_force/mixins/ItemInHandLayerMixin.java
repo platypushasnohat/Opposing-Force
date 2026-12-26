@@ -3,6 +3,7 @@ package com.barl_inc.opposing_force.mixins;
 import com.barl_inc.opposing_force.client.render.entity.layer.SpectralShieldLayer;
 import com.barl_inc.opposing_force.client.render.item.SpearAnimations;
 import com.barl_inc.opposing_force.client.render.item.TachiAnimations;
+import com.barl_inc.opposing_force.client.render.item.TeslaCannonAnimations;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -21,7 +22,7 @@ public abstract class ItemInHandLayerMixin {
 
     @Inject(at = @At("HEAD"), method = "renderArmWithItem", cancellable = true)
     private void opposingForce$renderArmWithItem(LivingEntity entity, ItemStack stack, ItemDisplayContext displayContext, HumanoidArm arm, PoseStack poseStack, MultiBufferSource buffer, int packedLight, CallbackInfo ci) {
-        if (SpectralShieldLayer.isShielding(entity)) {
+        if (SpectralShieldLayer.isShielding(entity) || TeslaCannonAnimations.hidesItem(entity, stack)) {
             ci.cancel();
         }
     }

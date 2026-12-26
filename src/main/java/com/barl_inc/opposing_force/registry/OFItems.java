@@ -62,6 +62,7 @@ public class OFItems {
     public static final DeferredItem<Item> VOLT_SPAWN_EGG = registerSpawnEggItem("volt", OFEntities.VOLT, 0x2c1538, 0x00bfff);
     public static final DeferredItem<Item> ELECTRIC_CHARGE = registerItem("electric_charge", () -> new ElectricChargeItem(new Item.Properties()));
     public static final DeferredItem<Item> TESLA_INGOT = registerItem("tesla_ingot", () -> new Item(new Item.Properties()));
+    public static final DeferredItem<Item> TESLA_CANNON = registerItem("tesla_cannon", () -> new TeslaCannonItem(new Item.Properties().stacksTo(1).durability(930)));
     public static final DeferredItem<Item> KIRIN_SPAWN_EGG = registerSpawnEggItem("kirin", OFEntities.KIRIN, 0x10151b, 0xa8cad0);
     public static final DeferredItem<Item> ENERGIZED_TUFT = registerItem("energized_tuft", () -> new Item(new Item.Properties()));
     public static final DeferredItem<Item> RECON_KNIGHT_HELMET = registerItem("recon_knight_helmet", () -> new ReconKnightArmorItem(Type.HELMET, new Item.Properties().durability(Type.HELMET.getDurability(33)), OFArmorDefinitions.RECON_KNIGHT_ARMOR));

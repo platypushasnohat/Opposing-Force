@@ -96,6 +96,9 @@ public class OFLanguageProvider extends SinewLanguageProvider {
         this.addSound(OFSoundEvents.VOLT_SHOOT, "Volt shoots");
         this.addSound(OFSoundEvents.VOLT_SQUISH, "Volt squishes");
 
+        this.addSound(OFSoundEvents.TESLA_BOW_CHARGED, "Tesla Cannon charges");
+        this.addSound(OFSoundEvents.TESLA_BOW_SHOOT, "Tesla Cannon fires");
+
         this.add(OFItems.TRI_BLASTER.get(), "Tri-Blaster");
 
         this.add(OFItems.DISABLED_LASER_BLADE.get(), "Laser Blade");
@@ -147,6 +150,8 @@ public class OFLanguageProvider extends SinewLanguageProvider {
         this.add("item.opposing_force.cloud_whistle.description", "Summons a Kirin to ride");
         this.add("entity.opposing_force.kirin.mount_tip", "Ctrl to sprint, Left Shift to dismount, Ctrl midair to air walk");
         this.add("item.opposing_force.sacrificial_sickle.description", "Grants a burst of speed on kill.");
+        this.add("item.opposing_force.tooltip.uses_electric_charges", "Uses Electric Charges as ammo");
+        this.add("item.opposing_force.tooltip.when_fully_charged", "When fully charged:");
 
         this.add("item.opposing_force.tooltip.magic_damage", "%s Magic Damage");
         this.add("item.opposing_force.tooltip.magic_multi_damage", "%sx%s Magic Damage");

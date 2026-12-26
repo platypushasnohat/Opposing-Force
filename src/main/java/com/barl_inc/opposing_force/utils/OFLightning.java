@@ -7,8 +7,10 @@ import com.barl_inc.opposing_force.registry.OFParticleTypes;
 import com.barl_inc.opposing_force.registry.OFSoundEvents;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -78,9 +80,15 @@ public class OFLightning {
         for (int i = 0; i < domeBolts; i++) {
             burstBolt(level, random, x, y, z, (i + random.nextFloat() * 0.6F) / domeBolts * Mth.TWO_PI, 0.3F + random.nextFloat() * 1.0F, minLength);
         }
-        level.sendParticles(OFParticleTypes.ELECTRIC_ARC.get(), x, y + 0.3D, z, arcs, minLength * 0.4D, 0.2D, minLength * 0.4D, 0.0D);
-        level.sendParticles(OFParticleTypes.ELECTRIC_ARC.get(), x, y + minLength * 0.4D, z, arcs, minLength * 0.4D, minLength * 0.4D, minLength * 0.4D, 0.0D);
+        sendParticles(level, OFParticleTypes.ELECTRIC_ARC.get(), x, y + 0.3D, z, arcs, minLength * 0.4D, 0.2D, minLength * 0.4D, 0.0D);
+        sendParticles(level, OFParticleTypes.ELECTRIC_ARC.get(), x, y + minLength * 0.4D, z, arcs, minLength * 0.4D, minLength * 0.4D, minLength * 0.4D, 0.0D);
         level.playSound(null, x, y, z, OFSoundEvents.ELECTRIC_CHARGE_DISSIPATE.get(), SoundSource.WEATHER, volume, (1.0F + (random.nextFloat() - random.nextFloat()) * 0.2F) * 0.7F);
+    }
+
+    public static void sendParticles(ServerLevel level, ParticleOptions particle, double x, double y, double z, int count, double xOffset, double yOffset, double zOffset, double speed) {
+        for (ServerPlayer player : level.players()) {
+            level.sendParticles(player, particle, true, x, y, z, count, xOffset, yOffset, zOffset, speed);
+        }
     }
 
     private static void burstBolt(ServerLevel level, RandomSource random, double x, double y, double z, float angle, float elevation, double minLength) {
@@ -91,11 +99,11 @@ public class OFLightning {
         double startX = x + Mth.cos(angle) * 0.4D;
         double startY = y + 0.1D;
         double startZ = z + Mth.sin(angle) * 0.4D;
-        level.sendParticles(OFParticleTypes.ELECTRIC_BOLT.get(), startX, startY, startZ, 0, reachX, reachY, reachZ, 1.0D);
+        sendParticles(level, OFParticleTypes.ELECTRIC_BOLT.get(), startX, startY, startZ, 0, reachX, reachY, reachZ, 1.0D);
         double split = 0.3D + random.nextDouble() * 0.4D;
         float branchAngle = angle + (random.nextBoolean() ? 0.6F : -0.6F);
         float branchElevation = Mth.clamp(elevation + (random.nextFloat() - 0.5F) * 0.6F, 0.02F, 1.4F);
         double branchLength = length * (1.0D - split) * 0.7D;
-        level.sendParticles(OFParticleTypes.ELECTRIC_BOLT.get(), startX + reachX * split, startY + reachY * split, startZ + reachZ * split, 0, Mth.cos(branchAngle) * Mth.cos(branchElevation) * branchLength, Mth.sin(branchElevation) * branchLength, Mth.sin(branchAngle) * Mth.cos(branchElevation) * branchLength, 1.0D);
+        sendParticles(level, OFParticleTypes.ELECTRIC_BOLT.get(), startX + reachX * split, startY + reachY * split, startZ + reachZ * split, 0, Mth.cos(branchAngle) * Mth.cos(branchElevation) * branchLength, Mth.sin(branchElevation) * branchLength, Mth.sin(branchAngle) * Mth.cos(branchElevation) * branchLength, 1.0D);
     }
 }

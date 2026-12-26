@@ -75,7 +75,8 @@ public class OFItemTagsProvider extends ItemTagsProvider {
                 OFItems.CURSED_RINGLINE.get(),
                 OFItems.MANIA.get(),
                 OFItems.GNAT_STAFF.get(),
-                OFItems.SHROOM_STAFF.get()
+                OFItems.SHROOM_STAFF.get(),
+                OFItems.TESLA_CANNON.get()
         );
 
         this.tag(ItemTags.HEAD_ARMOR).add(

@@ -236,5 +236,11 @@ public class OFSoundDefinitionsProvider extends SinewSoundDefinitionsProvider {
                 sound(ResourceLocation.withDefaultNamespace("mob/slime/small4")).pitch(0.8F),
                 sound(ResourceLocation.withDefaultNamespace("mob/slime/small5")).pitch(0.8F)
         );
+        this.registerSound(OFSoundEvents.TESLA_BOW_CHARGED,
+                sound(OpposingForce.location("item/tesla_bow/charged1"))
+        );
+        this.registerSound(OFSoundEvents.TESLA_BOW_SHOOT,
+                sound(OpposingForce.location("item/tesla_bow/shoot1"))
+        );
     }
 }

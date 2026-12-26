@@ -407,6 +407,18 @@
     ],
     "subtitle": "subtitles.opposing_force.terror_saw_start"
   },
+  "tesla_bow_charged": {
+    "sounds": [
+      "opposing_force:item/tesla_bow/charged1"
+    ],
+    "subtitle": "subtitles.opposing_force.tesla_bow_charged"
+  },
+  "tesla_bow_shoot": {
+    "sounds": [
+      "opposing_force:item/tesla_bow/shoot1"
+    ],
+    "subtitle": "subtitles.opposing_force.tesla_bow_shoot"
+  },
   "volt_death": {
     "sounds": [
       "opposing_force:mob/volt/death1"

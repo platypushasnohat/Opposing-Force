@@ -3,6 +3,7 @@ package com.barl_inc.opposing_force.entity.post_end;
 import com.barl_inc.opposing_force.OpposingForce;
 import com.barl_inc.opposing_force.entity.ai.goal.KirinAttackGoal;
 import com.barl_inc.opposing_force.registry.OFItems;
+import com.barl_inc.opposing_force.utils.OFLightning;
 import com.barl_inc.opposing_force.item.armor.StormLordArmorItem;
 import com.barl_inc.opposing_force.registry.OFDamageTypes;
 import com.barl_inc.opposing_force.registry.OFMobEffects;
@@ -626,7 +627,7 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
     }
 
     public void dashChargeParticles() { //when its chargng up, doesn't play during dash
-        ((ServerLevel) this.level()).sendParticles(OFParticleTypes.ELECTRIC_ARC.get(), this.getX(), this.getY(0.5D), this.getZ(), 8, this.getBbWidth() * 0.5D, this.getBbHeight() * 0.35D, this.getBbWidth() * 0.5D, 0.0D);
+        OFLightning.sendParticles((ServerLevel) this.level(), OFParticleTypes.ELECTRIC_ARC.get(), this.getX(), this.getY(0.5D), this.getZ(), 8, this.getBbWidth() * 0.5D, this.getBbHeight() * 0.35D, this.getBbWidth() * 0.5D, 0.0D);
     }
 
     public void dashWarnSound() {
@@ -647,11 +648,11 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
         }
         Vec3 feet = this.position().subtract(Vec3.directionFromRotation(0.0F, this.getYRot()).scale(behind));
         ServerLevel level = (ServerLevel) this.level();
-        level.sendParticles(OFParticleTypes.ELECTRIC_ARC.get(), feet.x, feet.y + 0.15D, feet.z, 4, 0.7D, 0.05D, 0.7D, 0.0D);
+        OFLightning.sendParticles(level, OFParticleTypes.ELECTRIC_ARC.get(), feet.x, feet.y + 0.15D, feet.z, 4, 0.7D, 0.05D, 0.7D, 0.0D);
         if (skidTicks % 2 == 0) {
             float angle = this.random.nextFloat() * Mth.TWO_PI;
             double length = 0.8D + this.random.nextDouble() * 0.7D;
-            level.sendParticles(OFParticleTypes.ELECTRIC_BOLT.get(), feet.x, feet.y + 0.1D, feet.z, 0, Mth.cos(angle) * length, 0.05D, Mth.sin(angle) * length, 1.0D);
+            OFLightning.sendParticles(level, OFParticleTypes.ELECTRIC_BOLT.get(), feet.x, feet.y + 0.1D, feet.z, 0, Mth.cos(angle) * length, 0.05D, Mth.sin(angle) * length, 1.0D);
         }
     }
 
@@ -673,7 +674,7 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
     public void teleportTrail(Vec3 from) {
         Vec3 reach = this.position().subtract(from);
         if (reach.lengthSqr() > 1.0D) {
-            ((ServerLevel) this.level()).sendParticles(OFParticleTypes.ELECTRIC_BOLT.get(), from.x, from.y + 1.2D, from.z, 0, reach.x, reach.y, reach.z, 1.0D);
+            OFLightning.sendParticles((ServerLevel) this.level(), OFParticleTypes.ELECTRIC_BOLT.get(), from.x, from.y + 1.2D, from.z, 0, reach.x, reach.y, reach.z, 1.0D);
         }
     }
 
@@ -693,18 +694,18 @@ public class Kirin extends SummonableMount implements BodyChainMob, PlayerRideab
             double startX = x + Mth.cos(angle) * 0.4D;
             double startY = y + 0.1D;
             double startZ = z + Mth.sin(angle) * 0.4D;
-            level.sendParticles(OFParticleTypes.ELECTRIC_BOLT.get(), startX, startY, startZ, 0, reachX, reachY, reachZ, 1.0D);
+            OFLightning.sendParticles(level, OFParticleTypes.ELECTRIC_BOLT.get(), startX, startY, startZ, 0, reachX, reachY, reachZ, 1.0D);
             double split = 0.3D + this.random.nextDouble() * 0.4D;
             float branchAngle = angle + (this.random.nextBoolean() ? 0.6F : -0.6F);
             double branchLength = length * (1.0D - split) * 0.7D;
-            level.sendParticles(OFParticleTypes.ELECTRIC_BOLT.get(), startX + reachX * split, startY + reachY * split, startZ + reachZ * split, 0, Mth.cos(branchAngle) * branchLength, 0.05D, Mth.sin(branchAngle) * branchLength, 1.0D);
+            OFLightning.sendParticles(level, OFParticleTypes.ELECTRIC_BOLT.get(), startX + reachX * split, startY + reachY * split, startZ + reachZ * split, 0, Mth.cos(branchAngle) * branchLength, 0.05D, Mth.sin(branchAngle) * branchLength, 1.0D);
         }
-        level.sendParticles(OFParticleTypes.ELECTRIC_ARC.get(), x, y + 0.3D, z, arcs, minLength * 0.4D, 0.2D, minLength * 0.4D, 0.0D);
+        OFLightning.sendParticles(level, OFParticleTypes.ELECTRIC_ARC.get(), x, y + 0.3D, z, arcs, minLength * 0.4D, 0.2D, minLength * 0.4D, 0.0D);
         this.level().playSound(null, x, y, z, OFSoundEvents.ELECTRIC_CHARGE_DISSIPATE.get(), SoundSource.HOSTILE, volume, (1.0F + (this.random.nextFloat() - this.random.nextFloat()) * 0.2F) * 0.7F);
     }
 
     public void lightningCall(Vec3 strike) {
-        ((ServerLevel) this.level()).sendParticles(OFParticleTypes.LIGHTNING_CALL.get(), strike.x, strike.y, strike.z, 0, 0.0D, 40.0D, 0.0D, 1.0D);
+        OFLightning.sendParticles((ServerLevel) this.level(), OFParticleTypes.LIGHTNING_CALL.get(), strike.x, strike.y, strike.z, 0, 0.0D, 40.0D, 0.0D, 1.0D);
     }
 
     public void lightningCallImpact(Vec3 strike) {

@@ -68,6 +68,7 @@ public class OFCreativeTabs {
                         output.accept(OFItems.ACID_CHARGE);
                         output.accept(OFItems.ELECTRIC_CHARGE);
                         output.accept(OFItems.TESLA_INGOT);
+                        output.accept(OFItems.TESLA_CANNON);
                         output.accept(OFItems.RECON_KNIGHT_HELMET);
                         output.accept(OFItems.RECON_KNIGHT_CHESTPLATE);
                         output.accept(OFItems.RECON_KNIGHT_LEGGINGS);

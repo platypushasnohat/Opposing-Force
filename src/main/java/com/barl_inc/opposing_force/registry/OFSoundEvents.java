@@ -85,6 +85,9 @@ public class OFSoundEvents {
     public static final DeferredHolder<SoundEvent, SoundEvent> VOLT_SHOOT = registerSoundEvent("volt_shoot");
     public static final DeferredHolder<SoundEvent, SoundEvent> VOLT_SQUISH = registerSoundEvent("volt_squish");
 
+    public static final DeferredHolder<SoundEvent, SoundEvent> TESLA_BOW_CHARGED = registerSoundEvent("tesla_bow_charged");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TESLA_BOW_SHOOT = registerSoundEvent("tesla_bow_shoot");
+
     private static DeferredHolder<SoundEvent, SoundEvent> registerSoundEvent(String soundName) {
         return SOUND_EVENT.register(soundName, () -> SoundEvent.createVariableRangeEvent(OpposingForce.location(soundName)));
     }

@@ -76,10 +76,6 @@ public class OFLightning {
         for (int i = 0; i < flatBolts; i++) {
             burstBolt(level, random, x, y, z, (i + random.nextFloat() * 0.6F) / flatBolts * Mth.TWO_PI, 0.05F + random.nextFloat() * 0.1F, minLength);
         }
-        int domeBolts = (int) (flatBolts * 1.5F);
-        for (int i = 0; i < domeBolts; i++) {
-            burstBolt(level, random, x, y, z, (i + random.nextFloat() * 0.6F) / domeBolts * Mth.TWO_PI, 0.3F + random.nextFloat() * 1.0F, minLength);
-        }
         sendParticles(level, OFParticleTypes.ELECTRIC_ARC.get(), x, y + 0.3D, z, arcs, minLength * 0.4D, 0.2D, minLength * 0.4D, 0.0D);
         sendParticles(level, OFParticleTypes.ELECTRIC_ARC.get(), x, y + minLength * 0.4D, z, arcs, minLength * 0.4D, minLength * 0.4D, minLength * 0.4D, 0.0D);
         level.playSound(null, x, y, z, OFSoundEvents.ELECTRIC_CHARGE_DISSIPATE.get(), SoundSource.WEATHER, volume, (1.0F + (random.nextFloat() - random.nextFloat()) * 0.2F) * 0.7F);

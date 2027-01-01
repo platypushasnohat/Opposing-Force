@@ -1,8 +1,11 @@
 package com.barl_inc.opposing_force.entity.post_nether;
 
+import com.barl_inc.opposing_force.registry.OFDamageTypes;
 import com.barl_inc.opposing_force.registry.OFItems;
+import com.barl_inc.opposing_force.registry.OFMobEffects;
 import com.barl_inc.opposing_force.registry.OFParticleTypes;
 import com.barl_inc.opposing_force.registry.OFSoundEvents;
+import com.barl_inc.opposing_force.OpposingForce;
 import com.barl_inc.opposing_force.utils.OFLightning;
 import com.platypushasnohat.sinew.client.animation.SmoothAnimationState;
 import com.platypushasnohat.sinew.entity.ai.goal.AttackGoal;
@@ -12,13 +15,18 @@ import com.platypushasnohat.sinew.entity.utils.BodyChainMob;
 import com.platypushasnohat.sinew.world.SinewWorldData;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -35,8 +43,10 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
+import javax.annotation.Nullable;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 public class Zip extends AnimatedMonster implements BodyChainMob {
@@ -45,6 +55,10 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
     public static final int PULSING_ANIMATION = 2;
     public static final int TAIL_SWIPE_ONE_ANIMATION = 3;
     public static final int TAIL_SWIPE_TWO_ANIMATION = 4;
+    public static final int LIGHTNING_BLAST_START_ANIMATION = 5;
+    public static final int LIGHTNING_BLAST_ANIMATION = 6;
+
+    private static final ResourceLocation BLAST_STUN = OpposingForce.location("zip_blast_stun");
 
     public final SmoothAnimationState idleSmoothAnimationState = new SmoothAnimationState(0.25F);
     public final SmoothAnimationState walkSmoothAnimationState = new SmoothAnimationState(0.25F);
@@ -52,8 +66,11 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
     public final SmoothAnimationState pulsingAnimationState = new SmoothAnimationState();
     public final SmoothAnimationState tailSwipeOneAnimationState = new SmoothAnimationState(0.25F);
     public final SmoothAnimationState tailSwipeTwoAnimationState = new SmoothAnimationState(0.25F);
+    public final SmoothAnimationState lightningBlastStartAnimationState = new SmoothAnimationState(0.25F);
+    public final SmoothAnimationState lightningBlastAnimationState = new SmoothAnimationState(0.25F);
 
     private final BodyChain bodyChain = new BodyChain(1.0F, 0.0F, 0.0F, 0.0F, new float[]{1.0F, 0.6F, 0.35F}, new float[]{0.0F, 0.0F, 0.0F});
+    private ZipAttackGoal attackGoal;
     private int idleBlendCooldown;
 
     public Zip(EntityType<? extends Zip> entityType, Level level) {
@@ -72,7 +89,8 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(1, new ZipAttackGoal(this));
+        this.attackGoal = new ZipAttackGoal(this);
+        this.goalSelector.addGoal(1, this.attackGoal);
         this.goalSelector.addGoal(2, new ZipIdleBlendGoal(this));
         this.goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 1.0D));
         this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0F));
@@ -110,6 +128,22 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
     }
 
     @Override
+    public void die(DamageSource source) {
+        if (this.attackGoal != null) {
+            this.attackGoal.releaseStunned();
+        }
+        super.die(source);
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (this.attackGoal != null) {
+            this.attackGoal.releaseStunned();
+        }
+        super.remove(reason);
+    }
+
+    @Override
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {
         super.dropCustomDeathLoot(level, source, recentlyHit);
         if (SinewWorldData.get(level).hasDragonBeenKilledBefore()) {
@@ -126,12 +160,15 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
     @Override
     public void setupAnimationStates() {
         int state = this.getAnimationState();
-        this.idleSmoothAnimationState.animateWhen(state < TAIL_SWIPE_ONE_ANIMATION, this.tickCount);
-        this.walkSmoothAnimationState.animateWhen(state < TAIL_SWIPE_ONE_ANIMATION, this.tickCount);
+        boolean swiping = state == TAIL_SWIPE_ONE_ANIMATION || state == TAIL_SWIPE_TWO_ANIMATION;
+        this.idleSmoothAnimationState.animateWhen(!swiping, this.tickCount);
+        this.walkSmoothAnimationState.animateWhen(!swiping, this.tickCount);
         this.tweakingAnimationState.animateWhen(state == TWEAKING_ANIMATION, this.tickCount);
         this.pulsingAnimationState.animateWhen(state == PULSING_ANIMATION, this.tickCount);
         this.tailSwipeOneAnimationState.animateWhen(state == TAIL_SWIPE_ONE_ANIMATION, this.tickCount);
         this.tailSwipeTwoAnimationState.animateWhen(state == TAIL_SWIPE_TWO_ANIMATION, this.tickCount);
+        this.lightningBlastStartAnimationState.animateWhen(state == LIGHTNING_BLAST_START_ANIMATION, this.tickCount);
+        this.lightningBlastAnimationState.animateWhen(state == LIGHTNING_BLAST_ANIMATION, this.tickCount);
     }
 
     @Override
@@ -196,7 +233,10 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
 
         private final Zip zip;
         private final Set<Integer> swipeHits = new HashSet<>();
+        private final Set<LivingEntity> stunned = new HashSet<>();
         private int attackCooldown;
+        private int blastCooldown;
+        private int outOfRangeTicks;
         private float swipeYaw;
         private float swipeDirection;
         private double swipeBaseY;
@@ -210,6 +250,7 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
         public void start() {
             super.start();
             this.attackCooldown = 0;
+            this.blastCooldown = 0;
         }
 
         @Override
@@ -217,6 +258,7 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
             super.stop();
             this.zip.setAnimationState(0);
             this.swipeHits.clear();
+            this.releaseStunned();
         }
 
         @Override
@@ -230,13 +272,24 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
             if (this.attackState == 1) {
                 this.zip.getNavigation().stop();
                 this.tickTailSwipe();
+            } else if (this.attackState == 2) {
+                this.zip.getNavigation().stop();
+                this.tickLightningBlast(target);
             } else if (target != null) {
                 this.lookAtTarget(target, 30.0F, 30.0F);
                 this.zip.getNavigation().moveTo(target, 1.2D);
                 if (this.attackCooldown > 0) {
                     this.attackCooldown--;
                 }
-                if (this.attackCooldown <= 0 && this.zip.distanceToSqr(target) <= 6.25D && this.isWithinYRange(target, 2)) {
+                if (this.blastCooldown > 0) {
+                    this.blastCooldown--;
+                }
+                boolean canSwipe = this.attackCooldown <= 0 && this.zip.distanceToSqr(target) <= 6.25D && this.isWithinYRange(target, 2);
+                boolean canBlast = this.blastCooldown <= 0 && this.isInBlastRange(target);
+                if (canBlast && (!canSwipe || this.zip.getRandom().nextBoolean())) {
+                    this.attackState = 2;
+                    this.timer = 0;
+                } else if (canSwipe) {
                     this.attackState = 1;
                     this.timer = 0;
                 }
@@ -274,6 +327,116 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
                 this.attackState = 0;
                 this.attackCooldown = 30 + this.zip.getRandom().nextInt(20);
             }
+        }
+
+        private void tickLightningBlast(@Nullable LivingEntity target) {
+            this.timer++;
+            if (this.timer == 1) {
+                this.zip.setAnimationState(LIGHTNING_BLAST_START_ANIMATION);
+                this.swipeYaw = target != null ? this.getYawTo(target) : this.zip.yBodyRot;
+                this.outOfRangeTicks = 0;
+            }
+            if (target != null) {
+                this.swipeYaw = Mth.approachDegrees(this.swipeYaw, this.getYawTo(target), 6.0F);
+            }
+            this.zip.setYRot(this.swipeYaw);
+            this.zip.yBodyRot = this.swipeYaw;
+            this.zip.yHeadRot = this.swipeYaw;
+            if (this.timer == 21) {
+                this.zip.setAnimationState(LIGHTNING_BLAST_ANIMATION);
+            }
+            boolean targetInRange = target != null && target.isAlive() && this.isInBlastRange(target);
+            this.outOfRangeTicks = targetInRange ? 0 : this.outOfRangeTicks + 1;
+            if (this.timer > 20) {
+                this.tickBlastHits((this.timer - 21) % 10 == 0);
+            }
+            if (this.timer >= 80 || (this.timer > 20 && this.outOfRangeTicks > 5)) {
+                this.zip.setAnimationState(0);
+                this.timer = 0;
+                this.attackState = 0;
+                this.attackCooldown = 20 + this.zip.getRandom().nextInt(10);
+                this.blastCooldown = 160 + this.zip.getRandom().nextInt(80);
+                this.releaseStunned();
+            }
+        }
+
+        private float getYawTo(LivingEntity living) {
+            return (float) (Mth.atan2(living.getZ() - this.zip.getZ(), living.getX() - this.zip.getX()) * Mth.RAD_TO_DEG) - 90.0F;
+        }
+
+        private boolean isInBlastRange(LivingEntity living) {
+            Vec3 forward = Vec3.directionFromRotation(0.0F, this.attackState == 2 ? this.swipeYaw : this.getYawTo(living));
+            Vec3 offset = new Vec3(living.getX() - this.zip.getX(), 0.0D, living.getZ() - this.zip.getZ());
+            double reach = 8.0D + living.getBbWidth() * 0.5D;
+            boolean facing = offset.lengthSqr() < 0.25D || offset.normalize().dot(forward) >= 0.5D;
+            return offset.lengthSqr() <= reach * reach && facing && Math.abs(living.getY() - this.zip.getY()) <= 4.0D;
+        }
+
+        private void tickBlastHits(boolean damageTick) {
+            ServerLevel level = (ServerLevel) this.zip.level();
+            Vec3 forward = Vec3.directionFromRotation(0.0F, this.swipeYaw);
+            Vec3 side = new Vec3(-forward.z, 0.0D, forward.x);
+            Vec3 hands = this.zip.position().add(forward.scale(0.35D)).add(0.0D, 0.45D, 0.0D);
+            List<LivingEntity> hit = this.zip.level().getEntitiesOfClass(LivingEntity.class, this.zip.getBoundingBox().inflate(9.0D, 4.0D, 9.0D), this::canBlastHit);
+            Set<LivingEntity> stillStunned = new HashSet<>();
+            for (LivingEntity living : hit) {
+                for (int i = 0; i < 2; i++) {
+                    Vec3 hand = hands.add(side.scale(i == 0 ? 0.2D : -0.2D));
+                    Vec3 point = new Vec3(living.getX() + (this.zip.getRandom().nextDouble() - 0.5D) * living.getBbWidth(), living.getY() + this.zip.getRandom().nextDouble() * living.getBbHeight(), living.getZ() + (this.zip.getRandom().nextDouble() - 0.5D) * living.getBbWidth());
+                    Vec3 reach = point.subtract(hand);
+                    OFLightning.sendParticles(level, OFParticleTypes.ELECTRIC_BOLT.get(), hand.x, hand.y, hand.z, 0, reach.x, reach.y, reach.z, 1.0D);
+                }
+                if (damageTick && living.hurt(OFDamageTypes.causeElectricDamage(level.registryAccess(), this.zip, this.zip), 2.0F)) {
+                    living.addEffect(new MobEffectInstance(OFMobEffects.ELECTRIFIED, 200, 0), this.zip);
+                }
+                if (living.hasEffect(OFMobEffects.ELECTRIFIED)) {
+                    stillStunned.add(living);
+                    this.stun(living);
+                }
+            }
+            for (LivingEntity living : this.stunned) {
+                if (!stillStunned.contains(living)) {
+                    this.unstun(living);
+                }
+            }
+            this.stunned.clear();
+            this.stunned.addAll(stillStunned);
+            if (damageTick) {
+                level.playSound(null, hands.x, hands.y, hands.z, OFSoundEvents.ELECTRIC_CHARGE_DISSIPATE.get(), SoundSource.HOSTILE, 0.6F, 1.4F + this.zip.getRandom().nextFloat() * 0.3F);
+            }
+        }
+
+        private boolean canBlastHit(LivingEntity living) {
+            return living != this.zip && living.isAlive() && !living.isSpectator() && !(living instanceof Zip) && !this.zip.isAlliedTo(living) && !(living instanceof Player player && player.isCreative()) && this.isInBlastRange(living);
+        }
+
+        private void stun(LivingEntity living) {
+            AttributeInstance speed = living.getAttribute(Attributes.MOVEMENT_SPEED);
+            if (speed != null && !speed.hasModifier(BLAST_STUN)) {
+                speed.addTransientModifier(new AttributeModifier(BLAST_STUN, -0.8D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            }
+            AttributeInstance jump = living.getAttribute(Attributes.JUMP_STRENGTH);
+            if (jump != null && !jump.hasModifier(BLAST_STUN)) {
+                jump.addTransientModifier(new AttributeModifier(BLAST_STUN, -0.6D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            }
+        }
+
+        private void unstun(LivingEntity living) {
+            AttributeInstance speed = living.getAttribute(Attributes.MOVEMENT_SPEED);
+            if (speed != null) {
+                speed.removeModifier(BLAST_STUN);
+            }
+            AttributeInstance jump = living.getAttribute(Attributes.JUMP_STRENGTH);
+            if (jump != null) {
+                jump.removeModifier(BLAST_STUN);
+            }
+        }
+
+        public void releaseStunned() {
+            for (LivingEntity living : this.stunned) {
+                this.unstun(living);
+            }
+            this.stunned.clear();
         }
 
         private Vec3 getTailTip(float seconds) {

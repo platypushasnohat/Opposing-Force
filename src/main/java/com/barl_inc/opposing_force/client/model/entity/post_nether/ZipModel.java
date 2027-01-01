@@ -46,6 +46,8 @@ public class ZipModel extends SinewEntityModel<Zip> {
         this.animateSmooth(entity.pulsingAnimationState, ZipAnimations.PULSING_BLEND, ageInTicks, partialTicks);
         this.animateSmooth(entity.tailSwipeOneAnimationState, ZipAnimations.TAILSWIPE1, ageInTicks, partialTicks);
         this.animateSmooth(entity.tailSwipeTwoAnimationState, ZipAnimations.TAILSWIPE2, ageInTicks, partialTicks);
+        this.animateSmooth(entity.lightningBlastStartAnimationState, ZipAnimations.LIGHTNINGBLAST_BLEND_START, ageInTicks, partialTicks);
+        this.animateSmooth(entity.lightningBlastAnimationState, ZipAnimations.LIGHTNINGBLAST_BLEND, ageInTicks, partialTicks);
         float swipeOne = entity.tailSwipeOneAnimationState.factor(partialTicks) > 0.0F ? Mth.wrapDegrees(Zip.getTailSwipeSpin(entity.tailSwipeOneAnimationState.getAccumulatedTime() / 1000.0F)) : 0.0F;
         float swipeTwo = entity.tailSwipeTwoAnimationState.factor(partialTicks) > 0.0F ? -Mth.wrapDegrees(Zip.getTailSwipeSpin(entity.tailSwipeTwoAnimationState.getAccumulatedTime() / 1000.0F)) : 0.0F;
         this.rotatePart(this.bodyMain, 0.0F, (swipeOne + swipeTwo) * Mth.DEG_TO_RAD, 0.0F);

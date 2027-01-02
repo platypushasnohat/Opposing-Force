@@ -5,6 +5,7 @@ import com.barl_inc.opposing_force.registry.OFItems;
 import com.barl_inc.opposing_force.registry.OFMobEffects;
 import com.barl_inc.opposing_force.registry.OFParticleTypes;
 import com.barl_inc.opposing_force.registry.OFSoundEvents;
+import com.barl_inc.opposing_force.registry.datapack.tags.OFBlockTags;
 import com.barl_inc.opposing_force.OpposingForce;
 import com.barl_inc.opposing_force.utils.OFLightning;
 import com.platypushasnohat.sinew.client.animation.SmoothAnimationState;
@@ -13,8 +14,13 @@ import com.platypushasnohat.sinew.entity.base.AnimatedMonster;
 import com.platypushasnohat.sinew.entity.utils.BodyChain;
 import com.platypushasnohat.sinew.entity.utils.BodyChainMob;
 import com.platypushasnohat.sinew.world.SinewWorldData;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
@@ -25,6 +31,8 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -40,7 +48,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
@@ -51,12 +62,16 @@ import java.util.Set;
 
 public class Zip extends AnimatedMonster implements BodyChainMob {
 
+    private static final EntityDataAccessor<Byte> CLIMB_FACE = SynchedEntityData.defineId(Zip.class, EntityDataSerializers.BYTE);
+
     public static final int TWEAKING_ANIMATION = 1;
     public static final int PULSING_ANIMATION = 2;
     public static final int TAIL_SWIPE_ONE_ANIMATION = 3;
     public static final int TAIL_SWIPE_TWO_ANIMATION = 4;
     public static final int LIGHTNING_BLAST_START_ANIMATION = 5;
     public static final int LIGHTNING_BLAST_ANIMATION = 6;
+    public static final int LEAP_START_ANIMATION = 7;
+    public static final int LEAP_END_ANIMATION = 8;
 
     private static final ResourceLocation BLAST_STUN = OpposingForce.location("zip_blast_stun");
 
@@ -68,10 +83,21 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
     public final SmoothAnimationState tailSwipeTwoAnimationState = new SmoothAnimationState(0.25F);
     public final SmoothAnimationState lightningBlastStartAnimationState = new SmoothAnimationState(0.25F);
     public final SmoothAnimationState lightningBlastAnimationState = new SmoothAnimationState(0.25F);
+    public final SmoothAnimationState climbAnimationState = new SmoothAnimationState(0.25F);
+    public final SmoothAnimationState climbIdleAnimationState = new SmoothAnimationState(0.25F);
+    public final SmoothAnimationState leapStartAnimationState = new SmoothAnimationState(0.25F);
+    public final SmoothAnimationState leapEndAnimationState = new SmoothAnimationState(0.25F);
 
     private final BodyChain bodyChain = new BodyChain(1.0F, 0.0F, 0.0F, 0.0F, new float[]{1.0F, 0.6F, 0.35F}, new float[]{0.0F, 0.0F, 0.0F});
     private ZipAttackGoal attackGoal;
     private int idleBlendCooldown;
+    private int climbCooldown;
+    private double climbVelocity;
+    private float climbDown;
+    private float climbPitch;
+    private float climbPitchO;
+    private float climbDownO;
+    private boolean climbingDown;
 
     public Zip(EntityType<? extends Zip> entityType, Level level) {
         super(entityType, level);
@@ -91,6 +117,7 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.attackGoal = new ZipAttackGoal(this);
         this.goalSelector.addGoal(1, this.attackGoal);
+        this.goalSelector.addGoal(2, new ZipClimbGoal(this));
         this.goalSelector.addGoal(2, new ZipIdleBlendGoal(this));
         this.goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 1.0D));
         this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0F));
@@ -100,15 +127,162 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
     }
 
     @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(CLIMB_FACE, (byte) -1);
+    }
+
+    @Override
+    protected BodyRotationControl createBodyControl() {
+        return new ZipBodyRotationControl(this);
+    }
+
+    @Override
     public void addAdditionalSaveData(CompoundTag compoundTag) {
         super.addAdditionalSaveData(compoundTag);
         compoundTag.putInt("IdleBlendCooldown", this.idleBlendCooldown);
+        compoundTag.putInt("ClimbCooldown", this.climbCooldown);
+        compoundTag.putByte("ClimbFace", this.entityData.get(CLIMB_FACE));
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag compoundTag) {
         super.readAdditionalSaveData(compoundTag);
         this.idleBlendCooldown = compoundTag.getInt("IdleBlendCooldown");
+        this.climbCooldown = compoundTag.getInt("ClimbCooldown");
+        if (compoundTag.contains("ClimbFace")) {
+            this.entityData.set(CLIMB_FACE, compoundTag.getByte("ClimbFace"));
+        }
+    }
+
+    public boolean isClimbing() {
+        return this.entityData.get(CLIMB_FACE) >= 0;
+    }
+
+    public Direction getClimbFace() {
+        return Direction.from3DDataValue(Math.max(this.entityData.get(CLIMB_FACE), 2));
+    }
+
+    public void startClimbing(Direction face) {
+        this.entityData.set(CLIMB_FACE, (byte) face.get3DDataValue());
+        this.climbVelocity = 0.0D;
+        this.setNoGravity(true);
+        this.getNavigation().stop();
+    }
+
+    public void stopClimbing() {
+        this.entityData.set(CLIMB_FACE, (byte) -1);
+        this.climbVelocity = 0.0D;
+        this.setNoGravity(false);
+    }
+
+    public float getClimbPitch(float partialTicks) {
+        return Mth.lerp(partialTicks, this.climbPitchO, this.climbPitch);
+    }
+
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        if (this.getAnimationState() == LEAP_END_ANIMATION && this.distanceToSqr(x, y, z) > 4.0D) {
+            this.lerpSteps = 0;
+            this.setPos(x, y, z);
+            this.setYRot(yRot);
+            this.setXRot(xRot);
+            this.yBodyRot = yRot;
+            this.yBodyRotO = yRot;
+            this.yHeadRot = yRot;
+            this.yHeadRotO = yRot;
+            this.setOldPosAndRot();
+        } else {
+            super.lerpTo(x, y, z, yRot, xRot, steps);
+        }
+    }
+
+    @Nullable
+    public ClimbSpot findClimbSpot(int range) {
+        ClimbSpot best = null;
+        double bestDistance = Double.MAX_VALUE;
+        BlockPos origin = this.blockPosition();
+        Level level = this.level();
+        for (BlockPos log : BlockPos.betweenClosed(origin.offset(-range, -2, -range), origin.offset(range, 2, range))) {
+            if (level.getBlockState(log).is(OFBlockTags.ZIP_CLIMBABLE) && level.getBlockState(log.above()).is(OFBlockTags.ZIP_CLIMBABLE)) {
+                for (Direction side : Direction.Plane.HORIZONTAL) {
+                    BlockPos stand = log.relative(side);
+                    double distance = stand.distToCenterSqr(this.position());
+                    boolean open = level.getBlockState(stand).getCollisionShape(level, stand).isEmpty() && level.getBlockState(stand.above()).getCollisionShape(level, stand.above()).isEmpty();
+                    boolean ground = level.getBlockState(stand.below()).isFaceSturdy(level, stand.below(), Direction.UP);
+                    if (distance < bestDistance && open && ground) {
+                        best = new ClimbSpot(log.immutable(), stand.immutable(), side.getOpposite());
+                        bestDistance = distance;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    public boolean approachClimbSpot(ClimbSpot spot, double speed) {
+        boolean started = false;
+        double flush = 0.49D - this.getBbWidth() * 0.5D;
+        double wantedX = spot.stand().getX() + 0.5D + spot.face().getStepX() * flush;
+        double wantedZ = spot.stand().getZ() + 0.5D + spot.face().getStepZ() * flush;
+        double dx = wantedX - this.getX();
+        double dz = wantedZ - this.getZ();
+        double distance = Math.sqrt(dx * dx + dz * dz);
+        AABB contact = this.getBoundingBox().expandTowards(spot.face().getStepX() * 0.1D, 0.0D, spot.face().getStepZ() * 0.1D);
+        if (distance < 0.15D && this.touchesClimbable(contact)) {
+            this.startClimbing(spot.face());
+            started = true;
+        } else if (distance < 2.0D && distance > 0.01D) {
+            this.getNavigation().stop();
+            double slide = Math.min(0.15D * speed, distance);
+            Vec3 motion = this.getDeltaMovement();
+            this.setDeltaMovement(dx / distance * slide, motion.y, dz / distance * slide);
+            this.getLookControl().setLookAt(wantedX + spot.face().getStepX(), this.getEyeY(), wantedZ + spot.face().getStepZ());
+        } else if (this.getNavigation().isDone()) {
+            this.getNavigation().moveTo(spot.stand().getX() + 0.5D, spot.stand().getY(), spot.stand().getZ() + 0.5D, speed);
+        }
+        return started;
+    }
+
+    public boolean canClimbHigher() {
+        AABB contact = this.getClimbContactBox(0.0D);
+        return this.touchesClimbable(new AABB(contact.minX, contact.maxY - 0.1D, contact.minZ, contact.maxX, contact.maxY + 0.3D, contact.maxZ));
+    }
+
+    public float getClimbDown(float partialTicks) {
+        return Mth.lerp(partialTicks, this.climbDownO, this.climbDown);
+    }
+
+    public boolean touchesClimbable(AABB box) {
+        boolean touching = false;
+        for (BlockPos pos : BlockPos.betweenClosed(Mth.floor(box.minX), Mth.floor(box.minY), Mth.floor(box.minZ), Mth.floor(box.maxX), Mth.floor(box.maxY), Mth.floor(box.maxZ))) {
+            if (!touching && this.level().getBlockState(pos).is(OFBlockTags.ZIP_CLIMBABLE) && box.intersects(new AABB(pos))) {
+                touching = true;
+            }
+        }
+        return touching;
+    }
+
+    public AABB getClimbContactBox(double yOffset) {
+        Direction face = this.getClimbFace();
+        return this.getBoundingBox().move(0.0D, yOffset, 0.0D).expandTowards(face.getStepX() * 0.5D, 0.0D, face.getStepZ() * 0.5D);
+    }
+
+    @Override
+    public void travel(Vec3 travelVector) {
+        if (this.isClimbing() && this.isEffectiveAi()) {
+            Direction face = this.getClimbFace();
+            Vec3 motion = this.getDeltaMovement();
+            this.move(MoverType.SELF, new Vec3(motion.x + face.getStepX() * 0.1D, this.climbVelocity, motion.z + face.getStepZ() * 0.1D));
+            this.setDeltaMovement(motion.x * 0.6D, 0.0D, motion.z * 0.6D);
+            this.fallDistance = 0.0F;
+            if (!this.touchesClimbable(this.getClimbContactBox(0.0D)) || (this.climbVelocity < 0.0D && this.onGround())) {
+                this.stopClimbing();
+            }
+            this.calculateEntityAnimation(false);
+        } else {
+            super.travel(travelVector);
+        }
     }
 
     @Override
@@ -116,6 +290,15 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
         super.tick();
         if (this.level().isClientSide && !this.isDeadOrDying()) {
             this.bodyChain.tick(this.yBodyRot, 0.0F, 0.0F);
+            if (this.getY() < this.yo - 0.01D) {
+                this.climbingDown = true;
+            } else if (this.getY() > this.yo + 0.01D || !this.isClimbing()) {
+                this.climbingDown = false;
+            }
+            this.climbPitchO = this.climbPitch;
+            this.climbPitch = Mth.approach(this.climbPitch, this.isClimbing() ? 1.0F : 0.0F, 0.2F);
+            this.climbDownO = this.climbDown;
+            this.climbDown = Mth.approach(this.climbDown, this.climbingDown ? 1.0F : 0.0F, 0.15F);
         }
     }
 
@@ -125,10 +308,16 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
         if (this.idleBlendCooldown > 0) {
             this.idleBlendCooldown--;
         }
+        if (this.climbCooldown > 0) {
+            this.climbCooldown--;
+        }
     }
 
     @Override
     public void die(DamageSource source) {
+        if (this.isClimbing()) {
+            this.stopClimbing();
+        }
         if (this.attackGoal != null) {
             this.attackGoal.releaseStunned();
         }
@@ -161,8 +350,15 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
     public void setupAnimationStates() {
         int state = this.getAnimationState();
         boolean swiping = state == TAIL_SWIPE_ONE_ANIMATION || state == TAIL_SWIPE_TWO_ANIMATION;
-        this.idleSmoothAnimationState.animateWhen(!swiping, this.tickCount);
-        this.walkSmoothAnimationState.animateWhen(!swiping, this.tickCount);
+        boolean leaping = state == LEAP_START_ANIMATION || state == LEAP_END_ANIMATION;
+        boolean climbing = this.isClimbing() && state != LEAP_START_ANIMATION;
+        boolean climbMoving = Math.abs(this.getY() - this.yo) > 0.01D;
+        this.idleSmoothAnimationState.animateWhen(!swiping && !leaping && !this.isClimbing(), this.tickCount);
+        this.walkSmoothAnimationState.animateWhen(!swiping && !leaping && !this.isClimbing(), this.tickCount);
+        this.climbAnimationState.animateWhen(climbing && climbMoving, this.tickCount);
+        this.climbIdleAnimationState.animateWhen(climbing && !climbMoving, this.tickCount);
+        this.leapStartAnimationState.animateWhen(state == LEAP_START_ANIMATION, this.tickCount);
+        this.leapEndAnimationState.animateWhen(state == LEAP_END_ANIMATION, this.tickCount);
         this.tweakingAnimationState.animateWhen(state == TWEAKING_ANIMATION, this.tickCount);
         this.pulsingAnimationState.animateWhen(state == PULSING_ANIMATION, this.tickCount);
         this.tailSwipeOneAnimationState.animateWhen(state == TAIL_SWIPE_ONE_ANIMATION, this.tickCount);
@@ -237,6 +433,12 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
         private int attackCooldown;
         private int blastCooldown;
         private int outOfRangeTicks;
+        private int leapCooldown;
+        private int leapPhase;
+        private double leapHeight;
+        private Vec3 leapTarget = Vec3.ZERO;
+        @Nullable
+        private ClimbSpot leapSpot;
         private float swipeYaw;
         private float swipeDirection;
         private double swipeBaseY;
@@ -259,11 +461,20 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
             this.zip.setAnimationState(0);
             this.swipeHits.clear();
             this.releaseStunned();
+            if (this.attackState == 3 && this.zip.isClimbing()) {
+                this.zip.stopClimbing();
+            }
+            this.attackState = 0;
+        }
+
+        @Override
+        public boolean canUse() {
+            return super.canUse() && !this.zip.isClimbing();
         }
 
         @Override
         public boolean canContinueToUse() {
-            return super.canContinueToUse() || this.attackState != 0;
+            return (super.canContinueToUse() && !this.zip.isClimbing()) || this.attackState != 0;
         }
 
         @Override
@@ -275,6 +486,8 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
             } else if (this.attackState == 2) {
                 this.zip.getNavigation().stop();
                 this.tickLightningBlast(target);
+            } else if (this.attackState == 3) {
+                this.tickLeap(target);
             } else if (target != null) {
                 this.lookAtTarget(target, 30.0F, 30.0F);
                 this.zip.getNavigation().moveTo(target, 1.2D);
@@ -284,9 +497,21 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
                 if (this.blastCooldown > 0) {
                     this.blastCooldown--;
                 }
+                if (this.leapCooldown > 0) {
+                    this.leapCooldown--;
+                }
+                boolean canLeap = false;
+                if (this.leapCooldown <= 0 && this.zip.tickCount % 20 == 0 && this.zip.distanceToSqr(target) <= 400.0D) {
+                    this.leapSpot = this.zip.findClimbSpot(12);
+                    canLeap = this.leapSpot != null;
+                }
                 boolean canSwipe = this.attackCooldown <= 0 && this.zip.distanceToSqr(target) <= 6.25D && this.isWithinYRange(target, 2);
                 boolean canBlast = this.blastCooldown <= 0 && this.isInBlastRange(target);
-                if (canBlast && (!canSwipe || this.zip.getRandom().nextBoolean())) {
+                if (canLeap) {
+                    this.attackState = 3;
+                    this.leapPhase = 0;
+                    this.timer = 0;
+                } else if (canBlast && (!canSwipe || this.zip.getRandom().nextBoolean())) {
                     this.attackState = 2;
                     this.timer = 0;
                 } else if (canSwipe) {
@@ -360,6 +585,98 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
             }
         }
 
+        private void tickLeap(@Nullable LivingEntity target) {
+            this.timer++;
+            if (this.leapPhase == 0) {
+                if (this.leapSpot != null && this.zip.approachClimbSpot(this.leapSpot, 1.4D)) {
+                    this.leapPhase = 1;
+                    this.timer = 0;
+                    this.leapHeight = this.leapSpot.log().getY() + 3 + this.zip.getRandom().nextInt(3);
+                } else if (this.timer > 100 || this.leapSpot == null) {
+                    this.endLeap();
+                }
+            } else if (this.leapPhase == 1) {
+                this.zip.climbVelocity = 0.3D;
+                if (!this.zip.isClimbing()) {
+                    this.endLeap();
+                } else if (this.zip.getY() >= this.leapHeight || !this.zip.canClimbHigher() || this.zip.verticalCollision) {
+                    this.zip.climbVelocity = 0.0D;
+                    this.leapPhase = 4;
+                    this.timer = 0;
+                }
+            } else if (this.leapPhase == 4) {
+                this.zip.climbVelocity = 0.0D;
+                if (!this.zip.isClimbing() || target == null || this.timer > 40) {
+                    this.endLeap();
+                } else if (this.canLeapTo(target.position())) {
+                    this.zip.setAnimationState(LEAP_START_ANIMATION);
+                    this.leapTarget = target.position();
+                    this.leapPhase = 2;
+                    this.timer = 0;
+                }
+            } else if (this.leapPhase == 2) {
+                this.zip.climbVelocity = 0.0D;
+                if (!this.zip.isClimbing()) {
+                    this.endLeap();
+                } else if (this.timer >= 10 && !this.canLeapTo(this.leapTarget)) {
+                    this.endLeap();
+                } else if (this.timer >= 10) {
+                    this.leapTeleport();
+                    this.leapPhase = 3;
+                    this.timer = 0;
+                }
+            } else if (this.timer >= 10) {
+                this.endLeap();
+            }
+        }
+
+        private boolean canLeapTo(Vec3 to) {
+            Vec3 from = this.zip.position().add(0.0D, this.zip.getBbHeight() * 0.5D, 0.0D);
+            Vec3 end = to.add(0.0D, 0.5D, 0.0D);
+            return this.zip.level().clip(new ClipContext(from, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this.zip)).getType() == HitResult.Type.MISS;
+        }
+
+        private void leapTeleport() {
+            ServerLevel level = (ServerLevel) this.zip.level();
+            Vec3 from = this.zip.position();
+            Vec3 to = this.leapTarget;
+            float yaw = (float) (Mth.atan2(to.z - from.z, to.x - from.x) * Mth.RAD_TO_DEG) - 90.0F;
+            this.zip.stopClimbing();
+            this.zip.setAnimationState(LEAP_END_ANIMATION);
+            this.zip.teleportTo(to.x, to.y, to.z);
+            this.zip.setYRot(yaw);
+            this.zip.yBodyRot = yaw;
+            this.zip.yHeadRot = yaw;
+            this.zip.setDeltaMovement(Vec3.ZERO);
+            Vec3 reach = to.subtract(from);
+            for (int i = 0; i < 3; i++) {
+                double offset = (i - 1) * 0.15D;
+                OFLightning.sendParticles(level, OFParticleTypes.ELECTRIC_BOLT.get(), from.x, from.y + 0.5D + offset, from.z, 0, reach.x, reach.y, reach.z, 1.0D);
+            }
+            OFLightning.burst(level, to.x, to.y, to.z, 6, 1.0D, 8, 1.5F);
+            float damage = (float) this.zip.getAttributeValue(Attributes.ATTACK_DAMAGE);
+            this.swipeHits.clear();
+            for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, this.zip.getBoundingBox().inflate(1.5D, 1.0D, 1.5D), this::canSwipeHit)) {
+                if (living.hurt(this.zip.damageSources().mobAttack(this.zip), damage)) {
+                    living.knockback(0.8D, this.zip.getX() - living.getX(), this.zip.getZ() - living.getZ());
+                    living.hurtMarked = true;
+                    this.zip.setLastHurtMob(living);
+                }
+            }
+        }
+
+        private void endLeap() {
+            if (this.zip.isClimbing()) {
+                this.zip.stopClimbing();
+            }
+            this.zip.setAnimationState(0);
+            this.attackState = 0;
+            this.timer = 0;
+            this.leapSpot = null;
+            this.attackCooldown = 20;
+            this.leapCooldown = 300 + this.zip.getRandom().nextInt(200);
+        }
+
         private float getYawTo(LivingEntity living) {
             return (float) (Mth.atan2(living.getZ() - this.zip.getZ(), living.getX() - this.zip.getX()) * Mth.RAD_TO_DEG) - 90.0F;
         }
@@ -369,7 +686,7 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
             Vec3 offset = new Vec3(living.getX() - this.zip.getX(), 0.0D, living.getZ() - this.zip.getZ());
             double reach = 8.0D + living.getBbWidth() * 0.5D;
             boolean facing = offset.lengthSqr() < 0.25D || offset.normalize().dot(forward) >= 0.5D;
-            return offset.lengthSqr() <= reach * reach && facing && Math.abs(living.getY() - this.zip.getY()) <= 4.0D;
+            return offset.lengthSqr() <= reach * reach && facing && Math.abs(living.getY() - this.zip.getY()) <= 4.0D && this.zip.hasLineOfSight(living);
         }
 
         private void tickBlastHits(boolean damageTick) {
@@ -478,6 +795,122 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
         }
     }
 
+    public record ClimbSpot(BlockPos log, BlockPos stand, Direction face) {
+    }
+
+    private static class ZipBodyRotationControl extends BodyRotationControl {
+
+        private final Zip zip;
+
+        public ZipBodyRotationControl(Zip zip) {
+            super(zip);
+            this.zip = zip;
+        }
+
+        @Override
+        public void clientTick() {
+            if (this.zip.isClimbing()) {
+                float yaw = Mth.approachDegrees(this.zip.yBodyRot, this.zip.getClimbFace().toYRot(), 15.0F);
+                this.zip.yBodyRot = yaw;
+                this.zip.setYRot(yaw);
+                this.zip.yHeadRot = Mth.clamp(Mth.wrapDegrees(this.zip.yHeadRot - yaw), -75.0F, 75.0F) + yaw;
+            } else {
+                super.clientTick();
+            }
+        }
+    }
+
+    private static class ZipClimbGoal extends Goal {
+
+        private final Zip zip;
+        private ClimbSpot spot = new ClimbSpot(BlockPos.ZERO, BlockPos.ZERO, Direction.NORTH);
+        private int phase;
+        private int timer;
+        private int perchTicks;
+        private double targetY;
+
+        public ZipClimbGoal(Zip zip) {
+            this.zip = zip;
+            this.setFlags(EnumSet.of(Flag.MOVE, Flag.JUMP));
+        }
+
+        @Override
+        public boolean canUse() {
+            boolean found = this.zip.isClimbing();
+            if (!found && this.zip.climbCooldown <= 0 && this.zip.getTarget() == null && this.zip.onGround() && this.zip.getAnimationState() == 0 && this.zip.getRandom().nextInt(reducedTickDelay(60)) == 0) {
+                ClimbSpot foundSpot = this.zip.findClimbSpot(8);
+                if (foundSpot != null) {
+                    this.spot = foundSpot;
+                    found = true;
+                }
+            }
+            return found;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return this.phase == 0 ? this.timer < 100 && this.zip.getTarget() == null : this.zip.isClimbing();
+        }
+
+        @Override
+        public boolean requiresUpdateEveryTick() {
+            return true;
+        }
+
+        @Override
+        public void start() {
+            this.timer = 0;
+            if (this.zip.isClimbing()) {
+                this.phase = 2;
+                this.perchTicks = 100 + this.zip.getRandom().nextInt(200);
+            } else {
+                this.phase = 0;
+                this.zip.getNavigation().moveTo(this.spot.stand().getX() + 0.5D, this.spot.stand().getY(), this.spot.stand().getZ() + 0.5D, 1.0D);
+            }
+        }
+
+        @Override
+        public void stop() {
+            if (this.zip.isClimbing()) {
+                this.zip.stopClimbing();
+            }
+            this.zip.climbCooldown = 400 + this.zip.getRandom().nextInt(400);
+        }
+
+        @Override
+        public void tick() {
+            this.timer++;
+            if (this.phase == 0) {
+                this.tickApproach();
+            } else if (this.phase == 1) {
+                boolean canGoHigher = this.zip.canClimbHigher();
+                this.zip.climbVelocity = 0.18D;
+                if (this.zip.getTarget() != null) {
+                    this.phase = 3;
+                } else if (this.zip.getY() >= this.targetY || !canGoHigher || this.zip.verticalCollision) {
+                    this.phase = 2;
+                    this.timer = 0;
+                    this.perchTicks = 100 + this.zip.getRandom().nextInt(200);
+                }
+            } else if (this.phase == 2) {
+                this.zip.climbVelocity = 0.0D;
+                if (this.timer >= this.perchTicks || this.zip.getTarget() != null) {
+                    this.phase = 3;
+                }
+            } else {
+                this.zip.climbVelocity = -0.18D;
+            }
+        }
+
+        private void tickApproach() {
+            if (this.zip.approachClimbSpot(this.spot, 1.0D)) {
+                this.phase = 1;
+                this.timer = 0;
+                this.targetY = this.spot.log().getY() + 2 + this.zip.getRandom().nextInt(5);
+            }
+        }
+    }
+
     private static class ZipIdleBlendGoal extends Goal {
 
         private final Zip zip;
@@ -490,7 +923,7 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
 
         @Override
         public boolean canUse() {
-            return this.zip.getAnimationState() == 0 && this.zip.idleBlendCooldown <= 0 && this.zip.getTarget() == null && this.zip.getNavigation().isDone() && this.zip.getDeltaMovement().horizontalDistanceSqr() < 1.0E-4D && this.zip.getRandom().nextInt(reducedTickDelay(100)) == 0;
+            return !this.zip.isClimbing() && this.zip.getAnimationState() == 0 && this.zip.idleBlendCooldown <= 0 && this.zip.getTarget() == null && this.zip.getNavigation().isDone() && this.zip.getDeltaMovement().horizontalDistanceSqr() < 1.0E-4D && this.zip.getRandom().nextInt(reducedTickDelay(100)) == 0;
         }
 
         @Override

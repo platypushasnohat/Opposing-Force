@@ -48,6 +48,10 @@ public class ZipModel extends SinewEntityModel<Zip> {
         this.animateSmooth(entity.tailSwipeTwoAnimationState, ZipAnimations.TAILSWIPE2, ageInTicks, partialTicks);
         this.animateSmooth(entity.lightningBlastStartAnimationState, ZipAnimations.LIGHTNINGBLAST_BLEND_START, ageInTicks, partialTicks);
         this.animateSmooth(entity.lightningBlastAnimationState, ZipAnimations.LIGHTNINGBLAST_BLEND, ageInTicks, partialTicks);
+        this.animateSmooth(entity.climbAnimationState, ZipAnimations.CLIMB, ageInTicks, partialTicks);
+        this.animateSmooth(entity.climbIdleAnimationState, ZipAnimations.CLIMB_IDLE, ageInTicks, partialTicks);
+        this.animateSmooth(entity.leapStartAnimationState, ZipAnimations.LEAP_START, ageInTicks, partialTicks);
+        this.animateSmooth(entity.leapEndAnimationState, ZipAnimations.LEAP_END, ageInTicks, partialTicks);
         float swipeOne = entity.tailSwipeOneAnimationState.factor(partialTicks) > 0.0F ? Mth.wrapDegrees(Zip.getTailSwipeSpin(entity.tailSwipeOneAnimationState.getAccumulatedTime() / 1000.0F)) : 0.0F;
         float swipeTwo = entity.tailSwipeTwoAnimationState.factor(partialTicks) > 0.0F ? -Mth.wrapDegrees(Zip.getTailSwipeSpin(entity.tailSwipeTwoAnimationState.getAccumulatedTime() / 1000.0F)) : 0.0F;
         this.rotatePart(this.bodyMain, 0.0F, (swipeOne + swipeTwo) * Mth.DEG_TO_RAD, 0.0F);
@@ -55,7 +59,8 @@ public class ZipModel extends SinewEntityModel<Zip> {
         float lookYaw = Mth.clamp(netHeadYaw, -75.0F, 75.0F) * Mth.DEG_TO_RAD;
         float lookPitch = Mth.clamp(headPitch, -40.0F, 40.0F) * Mth.DEG_TO_RAD;
         this.rotatePart(this.body, 0.0F, bodyYaw, 0.0F);
-        this.rotatePart(this.head, lookPitch, lookYaw - bodyYaw, 0.0F);
+        float climb = entity.getClimbPitch(partialTicks);
+        this.rotatePart(this.head, lookPitch, (lookYaw - bodyYaw) * (1.0F - climb), -lookYaw * climb);
         this.rotatePart(this.tail, 0.0F, entity.getSegmentYawOffset(2, partialTicks) * Mth.DEG_TO_RAD, 0.0F);
     }
 

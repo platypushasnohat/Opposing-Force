@@ -37,5 +37,9 @@ public class OFBlockTagsProvider extends BlockTagsProvider {
                 Blocks.TRIAL_SPAWNER,
                 Blocks.VAULT
         );
+        this.tag(OFBlockTags.ZIP_CLIMBABLE).add(
+                Blocks.SPRUCE_LOG,
+                Blocks.SPRUCE_WOOD
+        );
     }
 }

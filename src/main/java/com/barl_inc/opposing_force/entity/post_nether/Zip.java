@@ -674,7 +674,7 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
             this.timer = 0;
             this.leapSpot = null;
             this.attackCooldown = 20;
-            this.leapCooldown = 300 + this.zip.getRandom().nextInt(200);
+            this.leapCooldown = 140 + this.zip.getRandom().nextInt(61);
         }
 
         private float getYawTo(LivingEntity living) {
@@ -684,8 +684,8 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
         private boolean isInBlastRange(LivingEntity living) {
             Vec3 forward = Vec3.directionFromRotation(0.0F, this.attackState == 2 ? this.swipeYaw : this.getYawTo(living));
             Vec3 offset = new Vec3(living.getX() - this.zip.getX(), 0.0D, living.getZ() - this.zip.getZ());
-            double reach = 8.0D + living.getBbWidth() * 0.5D;
-            boolean facing = offset.lengthSqr() < 0.25D || offset.normalize().dot(forward) >= 0.5D;
+            double reach = 7.0D + living.getBbWidth() * 0.5D;
+            boolean facing = offset.lengthSqr() < 0.25D || offset.normalize().dot(forward) >= 0.7071D;
             return offset.lengthSqr() <= reach * reach && facing && Math.abs(living.getY() - this.zip.getY()) <= 4.0D && this.zip.hasLineOfSight(living);
         }
 
@@ -694,7 +694,7 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
             Vec3 forward = Vec3.directionFromRotation(0.0F, this.swipeYaw);
             Vec3 side = new Vec3(-forward.z, 0.0D, forward.x);
             Vec3 hands = this.zip.position().add(forward.scale(0.35D)).add(0.0D, 0.45D, 0.0D);
-            List<LivingEntity> hit = this.zip.level().getEntitiesOfClass(LivingEntity.class, this.zip.getBoundingBox().inflate(9.0D, 4.0D, 9.0D), this::canBlastHit);
+            List<LivingEntity> hit = this.zip.level().getEntitiesOfClass(LivingEntity.class, this.zip.getBoundingBox().inflate(7.5D, 4.0D, 7.5D), this::canBlastHit);
             Set<LivingEntity> stillStunned = new HashSet<>();
             for (LivingEntity living : hit) {
                 for (int i = 0; i < 2; i++) {
@@ -703,7 +703,7 @@ public class Zip extends AnimatedMonster implements BodyChainMob {
                     Vec3 reach = point.subtract(hand);
                     OFLightning.sendParticles(level, OFParticleTypes.ELECTRIC_BOLT.get(), hand.x, hand.y, hand.z, 0, reach.x, reach.y, reach.z, 1.0D);
                 }
-                if (damageTick && living.hurt(OFDamageTypes.causeElectricDamage(level.registryAccess(), this.zip, this.zip), 2.0F)) {
+                if (damageTick && living.hurt(OFDamageTypes.causeElectricDamage(level.registryAccess(), this.zip, this.zip), 1.2F)) {
                     living.addEffect(new MobEffectInstance(OFMobEffects.ELECTRIFIED, 200, 0), this.zip);
                 }
                 if (living.hasEffect(OFMobEffects.ELECTRIFIED)) {
